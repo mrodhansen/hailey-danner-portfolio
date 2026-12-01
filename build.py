@@ -105,10 +105,25 @@ FAVICON = (
     "%3Crect width='32' height='32' fill='%23232427'/%3E%3Ctext x='16' y='21' font-family='sans-serif' "
     "font-size='13' font-weight='700' fill='%23cda57a' text-anchor='middle'%3EHD%3C/text%3E%3C/svg%3E"
 )
+# One request names the typefaces of all three themes. A browser only downloads
+# the ones the theme on screen actually uses.
 FONTS = (
     "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800"
-    "&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap"
+    "&family=Fraunces:opsz,wght,SOFT@9..144,500..700,100"
+    "&family=Instrument+Sans:wght@400..700"
+    "&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600"
+    "&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap"
 )
+
+# Each theme's key (the same keys as assets/theme.js) and the colour it gives the
+# browser's own bar on a phone. Its styles are in assets/theme-<key>.css.
+THEMES = {"street": "#232427", "syllabus": "#ffffff", "fall": "#f7efe2"}
+
+# The theme built into the pages. A first-time visitor sees this one until the
+# portfolio server answers with the theme the owner picked, so after she picks a
+# different one, set it here and rebuild. See "Changing the built-in theme" in
+# the README.
+DEFAULT_THEME = "street"
 
 # Photo widths asked of the image service. assets/portfolio.js asks for the same
 # ones, so the live copy reuses the photos the static page already loaded.
@@ -220,14 +235,18 @@ def color_key_story(stories):
 
 
 def head(title, description, prefix, extra):
+    theme_links = "\n".join(
+        f'    <link href="{prefix}assets/theme-{key}.css" rel="stylesheet" />'
+        for key in THEMES
+    )
     return f'''<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{DEFAULT_THEME}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{e(title)}</title>
     <meta name="description" content="{e(description)}" />
-    <meta name="theme-color" content="#232427" />
+    <meta name="theme-color" content="{THEMES[DEFAULT_THEME]}" />
     <meta name="portfolio-api" content="{e(API_URL)}" />
     <meta name="portfolio-slug" content="{e(PORTFOLIO_SLUG)}" />
 {extra}
@@ -237,6 +256,8 @@ def head(title, description, prefix, extra):
     <link rel="preconnect" href="https://i0.wp.com" />
     <link href="{e(FONTS)}" rel="stylesheet" />
     <link href="{prefix}assets/site.css" rel="stylesheet" />
+{theme_links}
+    <script src="{prefix}assets/theme.js"></script>
   </head>'''
 
 
@@ -260,7 +281,7 @@ def header_bar(prefix, total, current=""):
 def footer_block(prefix, note, key_story):
     return f'''    <footer class="band band-charcoal foot">
       <div class="wrap foot-grid">
-        <div>
+        <div class="key">
           <p class="label">Color key</p>
           <ul class="swatches">
             <li class="swatch-charcoal"><b>Charcoal</b>The quotes</li>
@@ -294,7 +315,6 @@ def co_reporters(story):
 
 
 def story_row(story, is_lead):
-    loading = "" if is_lead else '\n                  loading="lazy"'
     width = LEAD_PHOTO_WIDTH if is_lead else ROW_PHOTO_WIDTH
     credit_html = (
         f'\n              <figcaption class="credit">{e(story["credit"])}</figcaption>'
@@ -307,7 +327,8 @@ def story_row(story, is_lead):
                 <div class="story-img">
                   <img
                     src="{e(image_url(story["image"], width))}"
-                    alt="{e(story["image_alt"])}"{loading}
+                    alt="{e(story["image_alt"])}"
+                    loading="lazy"
                     onerror="this.parentNode.classList.add('broken')"
                   />
                 </div>{credit_html}
@@ -394,6 +415,7 @@ def index_page(stories, key_story):
     <main data-portfolio-page="home">
       <header class="band hero" id="top">
         <div class="wrap">
+          <img class="hero-portrait portrait-photo" src="assets/hailey-danner.jpg" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
           <p class="label" id="hero-label">{e(ROLE)} · {e(PUBLICATION)}</p>
           <h1 id="hero-name">{AUTHOR}</h1>
           <div class="hero-grid">
@@ -461,7 +483,7 @@ def index_page(stories, key_story):
           </div>
           <div class="about">
             <figure class="portrait">
-              <img id="about-portrait" src="assets/hailey-danner.jpg" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
+              <img class="portrait-photo" id="about-portrait" src="assets/hailey-danner.jpg" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
               <figcaption class="label" id="about-portrait-caption">{AUTHOR}</figcaption>
             </figure>
             <div class="bio" id="about-bio">
@@ -682,8 +704,8 @@ def manage_page(total, key_story):
     <a class="skip" href="#manage">Skip to content</a>
 {header_bar("../", total, "manage")}
 
-    <main class="band manage-main" id="manage">
-      <div class="wrap wrap-form">
+    <main class="manage-main" id="manage">
+      <div class="wrap-form">
       <div id="checking-view">
         <p class="label">Portfolio management</p>
         <p class="status-banner">Checking session…</p>
@@ -692,7 +714,7 @@ def manage_page(total, key_story):
       <section id="login-view" hidden>
         <p class="label">Owner access</p>
         <h1 class="manage-title">Sign in</h1>
-        <p class="lede">Sign in with your portfolio account to edit info and publish articles or documents.</p>
+        <p class="manage-intro">Sign in with your portfolio account to edit info, pick a theme, and publish articles or documents.</p>
         <div class="login-card">
           <p class="status-banner" id="login-status" hidden></p>
           <form class="manage-form" id="login-form">
@@ -728,6 +750,7 @@ def manage_page(total, key_story):
           <button type="button" data-manage-tab="articles" aria-pressed="true">Articles</button>
           <button type="button" data-manage-tab="documents" aria-pressed="false">Documents</button>
           <button type="button" data-manage-tab="profile" aria-pressed="false">Personal Info</button>
+          <button type="button" data-manage-tab="theme" aria-pressed="false">Theme</button>
           <button type="button" data-manage-tab="account" aria-pressed="false">Account</button>
         </div>
 
@@ -936,6 +959,18 @@ def manage_page(total, key_story):
           </div>
         </div>
 
+        <div data-manage-panel="theme" hidden>
+          <div class="manage-card">
+            <h2>Site theme</h2>
+            <p class="theme-note">
+              Pick the look every visitor sees. Preview opens the site in a new tab with that look, without changing anything for visitors.
+            </p>
+            <p class="status-banner" id="theme-status" hidden></p>
+            <div class="theme-options" id="manage-theme-options"></div>
+            <p class="status-banner theme-builtin-note" id="theme-builtin-note" hidden></p>
+          </div>
+        </div>
+
         <div data-manage-panel="account" hidden>
           <div class="manage-card">
             <h2>Change password</h2>
@@ -973,6 +1008,13 @@ def manage_page(total, key_story):
 
 
 def main():
+    if DEFAULT_THEME not in THEMES:
+        raise SystemExit(
+            f"DEFAULT_THEME is {DEFAULT_THEME!r}, but the themes are {sorted(THEMES)}"
+        )
+    for key in THEMES:
+        if not (ROOT / "assets" / f"theme-{key}.css").exists():
+            raise SystemExit(f"assets/theme-{key}.css is missing")
     stories = load_stories()
     key_story = color_key_story(stories)
     (ROOT / "index.html").write_text(index_page(stories, key_story))

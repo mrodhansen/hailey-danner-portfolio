@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="street">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -13,8 +13,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://i0.wp.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;family=Fraunces:opsz,wght,SOFT@9..144,500..700,100&amp;family=Instrument+Sans:wght@400..700&amp;family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap" rel="stylesheet" />
     <link href="../assets/site.css" rel="stylesheet" />
+    <link href="../assets/theme-street.css" rel="stylesheet" />
+    <link href="../assets/theme-syllabus.css" rel="stylesheet" />
+    <link href="../assets/theme-fall.css" rel="stylesheet" />
+    <script src="../assets/theme.js"></script>
   </head>
   <body>
     <a class="skip" href="#manage">Skip to content</a>
@@ -31,8 +35,8 @@
       </div>
     </header>
 
-    <main class="band manage-main" id="manage">
-      <div class="wrap wrap-form">
+    <main class="manage-main" id="manage">
+      <div class="wrap-form">
       <div id="checking-view">
         <p class="label">Portfolio management</p>
         <p class="status-banner">Checking session…</p>
@@ -41,7 +45,7 @@
       <section id="login-view" hidden>
         <p class="label">Owner access</p>
         <h1 class="manage-title">Sign in</h1>
-        <p class="lede">Sign in with your portfolio account to edit info and publish articles or documents.</p>
+        <p class="manage-intro">Sign in with your portfolio account to edit info, pick a theme, and publish articles or documents.</p>
         <div class="login-card">
           <p class="status-banner" id="login-status" hidden></p>
           <form class="manage-form" id="login-form">
@@ -77,6 +81,7 @@
           <button type="button" data-manage-tab="articles" aria-pressed="true">Articles</button>
           <button type="button" data-manage-tab="documents" aria-pressed="false">Documents</button>
           <button type="button" data-manage-tab="profile" aria-pressed="false">Personal Info</button>
+          <button type="button" data-manage-tab="theme" aria-pressed="false">Theme</button>
           <button type="button" data-manage-tab="account" aria-pressed="false">Account</button>
         </div>
 
@@ -285,6 +290,18 @@
           </div>
         </div>
 
+        <div data-manage-panel="theme" hidden>
+          <div class="manage-card">
+            <h2>Site theme</h2>
+            <p class="theme-note">
+              Pick the look every visitor sees. Preview opens the site in a new tab with that look, without changing anything for visitors.
+            </p>
+            <p class="status-banner" id="theme-status" hidden></p>
+            <div class="theme-options" id="manage-theme-options"></div>
+            <p class="status-banner theme-builtin-note" id="theme-builtin-note" hidden></p>
+          </div>
+        </div>
+
         <div data-manage-panel="account" hidden>
           <div class="manage-card">
             <h2>Change password</h2>
@@ -316,7 +333,7 @@
 
     <footer class="band band-charcoal foot">
       <div class="wrap foot-grid">
-        <div>
+        <div class="key">
           <p class="label">Color key</p>
           <ul class="swatches">
             <li class="swatch-charcoal"><b>Charcoal</b>The quotes</li>

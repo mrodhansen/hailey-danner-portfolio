@@ -181,6 +181,8 @@
   }
 
   function applyPortfolioChrome(portfolio, totalArticles, totalDocuments) {
+    if (window.PortfolioTheme) window.PortfolioTheme.applySaved(portfolio.theme);
+
     var mark = document.querySelector('.site-header .mark');
     if (mark) mark.textContent = portfolio.name;
 
@@ -318,7 +320,7 @@
         var img = document.createElement('img');
         img.src = photoUrl(article.imageUrl, index === 0 ? LEAD_PHOTO_WIDTH : ROW_PHOTO_WIDTH);
         img.alt = article.imageAlt || article.title;
-        if (index > 0) img.loading = 'lazy';
+        img.loading = 'lazy';
         img.addEventListener('error', function () {
           imgBox.classList.add('broken');
         });
@@ -440,10 +442,12 @@
   }
 
   function renderAbout(portfolio) {
-    var portrait = byId('about-portrait');
-    if (portrait && portfolio.portraitUrl) {
-      portrait.src = resolveApiUrl(portfolio.portraitUrl);
-      portrait.alt = 'Portrait of ' + portfolio.name;
+    // The portrait is in the page twice: in About, and at the top for themes that open with her face.
+    if (portfolio.portraitUrl) {
+      document.querySelectorAll('.portrait-photo').forEach(function (portrait) {
+        portrait.src = resolveApiUrl(portfolio.portraitUrl);
+        portrait.alt = 'Portrait of ' + portfolio.name;
+      });
     }
     setText('about-portrait-caption', portfolio.name);
 

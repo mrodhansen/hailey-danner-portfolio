@@ -493,11 +493,105 @@
     if (pClear) pClear.hidden = !state.portraitFileId;
   }
 
+  // One row per theme: a radio button to make it the saved theme, and a link to try it first.
+  function renderThemePicker() {
+    var container = document.getElementById('manage-theme-options');
+    if (!container || !window.PortfolioTheme || !state.portfolio) return;
+    var hadFocus = container.contains(document.activeElement);
+    container.textContent = '';
+    var saved = window.PortfolioTheme.byServerId(state.portfolio.theme);
+
+    window.PortfolioTheme.THEMES.forEach(function (theme) {
+      var option = document.createElement('div');
+      option.className = 'theme-option';
+
+      var label = document.createElement('label');
+      var input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'manage-site-theme';
+      input.value = theme.key;
+      input.checked = Boolean(saved) && saved.key === theme.key;
+      input.addEventListener('change', function () {
+        saveTheme(theme);
+      });
+
+      var swatch = document.createElement('span');
+      swatch.className = 'theme-swatch';
+      swatch.setAttribute('data-swatch', theme.key);
+      swatch.setAttribute('aria-hidden', 'true');
+
+      var text = document.createElement('span');
+      text.className = 'theme-text';
+      var nameEl = document.createElement('span');
+      nameEl.className = 'theme-name';
+      nameEl.textContent = theme.name;
+      var noteEl = document.createElement('span');
+      noteEl.className = 'theme-desc';
+      noteEl.textContent = theme.note;
+      text.appendChild(nameEl);
+      text.appendChild(noteEl);
+
+      label.appendChild(input);
+      label.appendChild(swatch);
+      label.appendChild(text);
+      option.appendChild(label);
+
+      var preview = document.createElement('a');
+      preview.className = 'btn';
+      preview.href = '../?theme=' + encodeURIComponent(theme.key);
+      preview.target = '_blank';
+      preview.rel = 'noopener';
+      preview.textContent = 'Preview';
+      preview.setAttribute('aria-label', 'Preview the ' + theme.name + ' theme in a new tab');
+      option.appendChild(preview);
+
+      container.appendChild(option);
+    });
+
+    if (hadFocus) {
+      var checked = container.querySelector('input:checked');
+      if (checked) checked.focus();
+    }
+
+    // The page files carry one theme of their own. Until they are rebuilt with the saved theme,
+    // a first-time visitor sees the built-in one for a moment, so say so instead of hiding it.
+    var note = document.getElementById('theme-builtin-note');
+    var builtIn = window.PortfolioTheme.builtIn;
+    if (note) {
+      note.hidden = !saved || saved.key === builtIn.key;
+      if (!note.hidden) {
+        note.textContent =
+          '“' + builtIn.name + '” is still the theme built into the site’s files, so a first-time visitor sees it for a moment before “' +
+          saved.name + '” appears. Rebuilding the site with “' + saved.name +
+          '” built in removes that (README: “Changing the built-in theme”).';
+      }
+    }
+  }
+
+  // The picker is redrawn afterwards either way, so the checked row is always the theme that is really saved.
+  async function saveTheme(theme) {
+    showBanner('theme-status', 'Saving “' + theme.name + '”…', false);
+    try {
+      var res = await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: theme.serverId }),
+      });
+      state.portfolio = res.portfolio;
+      window.PortfolioTheme.applySaved(res.portfolio.theme);
+      showBanner('theme-status', 'Saved. Visitors now get “' + theme.name + '”.', false);
+    } catch (err) {
+      showBanner('theme-status', 'Not saved: ' + err.message + '. Visitors still see the theme saved before.', true);
+    }
+    renderThemePicker();
+  }
+
   async function refreshPortfolio() {
     var data = await apiRequest('/api/portfolios/' + encodeURIComponent(slug));
     state.portfolio = data.portfolio;
     state.articles = data.articles || [];
     state.documents = data.documents || [];
+    if (window.PortfolioTheme) window.PortfolioTheme.applySaved(state.portfolio.theme);
 
     var whoLabel = document.getElementById('signed-in-user');
     if (whoLabel && state.user) {
@@ -508,6 +602,7 @@
     renderArticlesList();
     renderDocumentsList();
     populateProfileForm();
+    renderThemePicker();
   }
 
   async function uploadFile(kind, file) {
