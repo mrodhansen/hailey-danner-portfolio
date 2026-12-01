@@ -8,14 +8,23 @@ a static baseline; live updates are synced from portfolio.mrodhansen.com.
 
 assets/portfolio.js redraws these pages from the portfolio server, so every
 piece of markup here has a twin there. Change both together.
+
+Each page links its CSS and JS files with a hash of their contents, so run this
+again after changing anything in assets/.
+
+The Manage page's forms and popups are in manage_markup.py.
 """
 
+import hashlib
 import html
 import json
 import re
 import shutil
+import textwrap
 from datetime import date
 from pathlib import Path
+
+from manage_markup import manage_main, manage_popups
 
 ROOT = Path(__file__).resolve().parent
 SITE_URL = "https://mrodhansen.github.io/hailey-danner-portfolio/"
@@ -23,7 +32,11 @@ API_URL = "https://portfolio.mrodhansen.com"
 PORTFOLIO_SLUG = "hailey-danner"
 AUTHOR_PAGE = "https://www.arbiteronline.com/author/hailey-danner/"
 AUTHOR = "Hailey Danner"
+PORTRAIT = "assets/hailey-danner.jpg"
 SECTIONS = ("News", "Culture")
+# File types the portfolio server accepts for photos and for documents.
+IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif"
+DOCUMENT_TYPES = ".pdf,.docx,.txt,.md,.csv,image/jpeg,image/png,image/webp"
 
 # The profile as the portfolio server currently holds it, so the page does not
 # change under the reader when the live copy arrives.
@@ -136,6 +149,20 @@ def e(text):
     return html.escape(text, quote=True)
 
 
+def asset(prefix, name):
+    """Address of a CSS or JS file, tagged with a hash of its contents.
+
+    The tag changes whenever the file does, so a browser never pairs a freshly
+    built page with an older copy of the file it still has cached.
+    """
+    digest = hashlib.sha256((ROOT / "assets" / name).read_bytes()).hexdigest()[:10]
+    return f"{prefix}assets/{name}?v={digest}"
+
+
+def indent(block, spaces):
+    return textwrap.indent(block, " " * spaces)
+
+
 def arrow(kind=""):
     """An arrow icon. kind is "", "left", "down" or "out" (leaves the site)."""
     classes = f"arrow arrow-{kind}" if kind else "arrow"
@@ -234,10 +261,11 @@ def color_key_story(stories):
     )
 
 
-def head(title, description, prefix, extra):
-    theme_links = "\n".join(
-        f'    <link href="{prefix}assets/theme-{key}.css" rel="stylesheet" />'
-        for key in THEMES
+def head(title, description, prefix, extra, page_styles=()):
+    """The page's <head>. page_styles are stylesheets only this page needs."""
+    sheets = ["site.css", *(f"theme-{key}.css" for key in THEMES), *page_styles]
+    style_links = "\n".join(
+        f'    <link href="{asset(prefix, name)}" rel="stylesheet" />' for name in sheets
     )
     return f'''<!doctype html>
 <html lang="en" data-theme="{DEFAULT_THEME}">
@@ -255,9 +283,8 @@ def head(title, description, prefix, extra):
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://i0.wp.com" />
     <link href="{e(FONTS)}" rel="stylesheet" />
-    <link href="{prefix}assets/site.css" rel="stylesheet" />
-{theme_links}
-    <script src="{prefix}assets/theme.js"></script>
+{style_links}
+    <script src="{asset(prefix, "theme.js")}"></script>
   </head>'''
 
 
@@ -401,7 +428,7 @@ def index_page(stories, key_story):
     meta = f'''    <meta property="og:type" content="profile" />
     <meta property="og:title" content="{AUTHOR} · {ROLE}" />
     <meta property="og:description" content="Reporting on Boise State University and downtown Boise for The Arbiter." />
-    <meta property="og:image" content="{SITE_URL}assets/hailey-danner.jpg" />
+    <meta property="og:image" content="{SITE_URL}{PORTRAIT}" />
     <meta name="twitter:card" content="summary" />'''
     description = (
         f"Portfolio of {AUTHOR}, news reporter for The Arbiter, "
@@ -415,7 +442,7 @@ def index_page(stories, key_story):
     <main data-portfolio-page="home">
       <header class="band hero" id="top">
         <div class="wrap">
-          <img class="hero-portrait portrait-photo" src="assets/hailey-danner.jpg" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
+          <img class="hero-portrait portrait-photo" src="{PORTRAIT}" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
           <p class="label" id="hero-label">{e(ROLE)} · {e(PUBLICATION)}</p>
           <h1 id="hero-name">{AUTHOR}</h1>
           <div class="hero-grid">
@@ -483,7 +510,7 @@ def index_page(stories, key_story):
           </div>
           <div class="about">
             <figure class="portrait">
-              <img class="portrait-photo" id="about-portrait" src="assets/hailey-danner.jpg" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
+              <img class="portrait-photo" id="about-portrait" src="{PORTRAIT}" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
               <figcaption class="label" id="about-portrait-caption">{AUTHOR}</figcaption>
             </figure>
             <div class="bio" id="about-bio">
@@ -498,8 +525,8 @@ def index_page(stories, key_story):
     </main>
 
 {footer_block("", FOOTER_NOTE, key_story)}
-    <script src="assets/site.js"></script>
-    <script src="assets/portfolio.js"></script>
+    <script src="{asset("", "site.js")}"></script>
+    <script src="{asset("", "portfolio.js")}"></script>
   </body>
 </html>
 '''
@@ -616,10 +643,57 @@ def story_page(story, newer, older, total, key_story):
     </main>
 
 {footer_block("../../", footer_note, key_story)}
-    <script src="../../assets/portfolio.js"></script>
+    <script src="{asset("../../", "portfolio.js")}"></script>
   </body>
 </html>
 '''
+
+
+# The empty story layout that assets/portfolio.js fills in from the server. The
+# story page and the article preview popup in manage/ share it, so the preview
+# always has the same parts as the real page.
+STORY_BODY = f"""<header class="band story-head">
+  <div class="wrap">
+    <h1 id="story-title"></h1>
+    <p class="dek" id="story-dek"></p>
+    <p class="byline" id="story-byline"></p>
+  </div>
+</header>
+
+<a class="band band-tan source-bar" id="story-source-bar" href="#" target="_blank" rel="noopener" hidden>
+  <span class="wrap">
+    <span class="src-label" id="story-source-label"></span>
+    <span class="src-go" id="story-source-go">Read original {arrow("out")}</span>
+  </span>
+</a>
+
+<div class="band">
+  <div class="wrap story-layout">
+    <aside class="story-rail" aria-label="About this story">
+      <dl class="story-facts">
+        <div><dt>Section</dt><dd id="story-sec"></dd></div>
+        <div><dt>Published</dt><dd><time id="story-date"></time></dd></div>
+        <div><dt>Length</dt><dd id="story-words"></dd></div>
+      </dl>
+    </aside>
+    <div class="story-column">
+      <figure class="photo-figure" id="story-photo-figure" hidden>
+        <div class="photo" id="story-photo-wrap">
+          <img
+            id="story-photo"
+            src=""
+            alt=""
+            onerror="this.parentNode.classList.add('broken')"
+          />
+        </div>
+        <figcaption class="credit" id="story-credit"></figcaption>
+      </figure>
+
+      <div class="story-text" id="story-text"></div>
+      <div class="story-attachment" id="story-attachment" hidden></div>
+    </div>
+  </div>
+</div>"""
 
 
 def dynamic_story_page(total, key_story):
@@ -641,48 +715,7 @@ def dynamic_story_page(total, key_story):
       </div>
 
       <article id="story-article" hidden>
-        <header class="band story-head">
-          <div class="wrap">
-            <h1 id="story-title"></h1>
-            <p class="dek" id="story-dek"></p>
-            <p class="byline" id="story-byline"></p>
-          </div>
-        </header>
-
-        <a class="band band-tan source-bar" id="story-source-bar" href="#" target="_blank" rel="noopener" hidden>
-          <span class="wrap">
-            <span class="src-label" id="story-source-label"></span>
-            <span class="src-go" id="story-source-go">Read original {arrow("out")}</span>
-          </span>
-        </a>
-
-        <div class="band">
-          <div class="wrap story-layout">
-            <aside class="story-rail" aria-label="About this story">
-              <dl class="story-facts">
-                <div><dt>Section</dt><dd id="story-sec"></dd></div>
-                <div><dt>Published</dt><dd><time id="story-date"></time></dd></div>
-                <div><dt>Length</dt><dd id="story-words"></dd></div>
-              </dl>
-            </aside>
-            <div class="story-column">
-              <figure class="photo-figure" id="story-photo-figure" hidden>
-                <div class="photo" id="story-photo-wrap">
-                  <img
-                    id="story-photo"
-                    src=""
-                    alt=""
-                    onerror="this.parentNode.classList.add('broken')"
-                  />
-                </div>
-                <figcaption class="credit" id="story-credit"></figcaption>
-              </figure>
-
-              <div class="story-text" id="story-text"></div>
-              <div class="story-attachment" id="story-attachment" hidden></div>
-            </div>
-          </div>
-        </div>
+{indent(STORY_BODY, 8)}
       </article>
 
       <nav class="band band-concrete" id="story-pager" aria-label="More stories" hidden>
@@ -691,7 +724,7 @@ def dynamic_story_page(total, key_story):
     </main>
 
 {footer_block("../", "Stories and documents served from the portfolio server.", key_story)}
-    <script src="../assets/portfolio.js"></script>
+    <script src="{asset("../", "portfolio.js")}"></script>
   </body>
 </html>
 """
@@ -699,309 +732,26 @@ def dynamic_story_page(total, key_story):
 
 def manage_page(total, key_story):
     description = f"Owner management portal for {AUTHOR}."
-    return f"""{head(f"Manage · {AUTHOR}", description, "../", "")}
+    main = manage_main(f"../{PORTRAIT}", IMAGE_TYPES, arrow("left"), arrow("out"))
+    popups = manage_popups(
+        indent(STORY_BODY, 10), IMAGE_TYPES, DOCUMENT_TYPES, arrow("out")
+    )
+    return f"""{head(f"Manage · {AUTHOR}", description, "../", "", ("manage.css",))}
   <body>
     <a class="skip" href="#manage">Skip to content</a>
 {header_bar("../", total, "manage")}
 
-    <main class="manage-main" id="manage">
-      <div class="wrap-form">
-      <div id="checking-view">
-        <p class="label">Portfolio management</p>
-        <p class="status-banner">Checking session…</p>
-      </div>
-
-      <section id="login-view" hidden>
-        <p class="label">Owner access</p>
-        <h1 class="manage-title">Sign in</h1>
-        <p class="manage-intro">Sign in with your portfolio account to edit info, pick a theme, and publish articles or documents.</p>
-        <div class="login-card">
-          <p class="status-banner" id="login-status" hidden></p>
-          <form class="manage-form" id="login-form">
-            <div class="field">
-              <label for="login-username">Username</label>
-              <input id="login-username" type="text" autocomplete="username" required />
-            </div>
-            <div class="field">
-              <label for="login-password">Password</label>
-              <input id="login-password" type="password" autocomplete="current-password" required />
-            </div>
-            <div class="form-actions">
-              <button class="btn btn-solid" id="login-submit-btn" type="submit">Sign in</button>
-              <a class="btn" href="../">Back to site</a>
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <section id="manage-view" hidden>
-        <div class="manage-bar">
-          <div>
-            <h1 class="label">Portfolio management</h1>
-            <p class="manage-user" id="signed-in-user"></p>
-          </div>
-          <div class="manage-bar-actions">
-            <a class="btn" href="../">View portfolio {arrow("out")}</a>
-            <button class="btn" id="logout-btn" type="button">Sign out</button>
-          </div>
-        </div>
-
-        <div class="manage-tabs" role="group" aria-label="Management sections">
-          <button type="button" data-manage-tab="articles" aria-pressed="true">Articles</button>
-          <button type="button" data-manage-tab="documents" aria-pressed="false">Documents</button>
-          <button type="button" data-manage-tab="profile" aria-pressed="false">Personal Info</button>
-          <button type="button" data-manage-tab="theme" aria-pressed="false">Theme</button>
-          <button type="button" data-manage-tab="account" aria-pressed="false">Account</button>
-        </div>
-
-        <div data-manage-panel="articles">
-          <div class="manage-card">
-            <h2 id="article-form-heading">New article</h2>
-            <p class="status-banner" id="article-status" hidden></p>
-            <form class="manage-form" id="article-form">
-              <div class="field">
-                <label for="art-import-file">Import text from Word or Markdown (.docx, .txt, .md)</label>
-                <input id="art-import-file" type="file" accept=".docx,.txt,.md" />
-              </div>
-              <div class="field">
-                <label for="art-title">Headline</label>
-                <input id="art-title" type="text" required />
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="art-section">Section</label>
-                  <select id="art-section"></select>
-                </div>
-                <div class="field">
-                  <label for="art-date">Published date</label>
-                  <input id="art-date" type="date" required />
-                </div>
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="art-authors">Authors (comma-separated)</label>
-                  <input id="art-authors" type="text" />
-                </div>
-                <div class="field">
-                  <label for="art-slug">URL slug (optional)</label>
-                  <input id="art-slug" type="text" placeholder="auto-generated-from-title" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="art-dek">Summary / Dek</label>
-                <input id="art-dek" type="text" />
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="art-source-url">Original link (optional)</label>
-                  <input id="art-source-url" type="url" placeholder="https://..." />
-                </div>
-                <div class="field">
-                  <label for="art-source-label">Publication name (optional)</label>
-                  <input id="art-source-label" type="text" placeholder="The Arbiter" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="art-image-file">Cover photo (upload image)</label>
-                <div class="field-row">
-                  <input id="art-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-                  <span class="muted" id="art-image-status">No uploaded cover image</span>
-                  <button class="btn" id="art-clear-image-btn" type="button" hidden>Remove uploaded photo</button>
-                </div>
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="art-ext-image">Or external photo URL</label>
-                  <input id="art-ext-image" type="url" placeholder="https://..." />
-                </div>
-                <div class="field">
-                  <label for="art-image-credit">Photo credit</label>
-                  <input id="art-image-credit" type="text" placeholder="Photo: Name / Publication" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="art-image-alt">Photo alt text</label>
-                <input id="art-image-alt" type="text" />
-              </div>
-              <div class="field">
-                <label for="art-attach-file">Optional downloadable file attachment (PDF, .docx, .txt)</label>
-                <div class="field-row">
-                  <input id="art-attach-file" type="file" accept=".pdf,.docx,.txt,.md,.csv,image/jpeg,image/png,image/webp" />
-                  <span class="muted" id="art-attach-status">No downloadable attachment</span>
-                  <button class="btn" id="art-clear-attach-btn" type="button" hidden>Remove attachment</button>
-                </div>
-              </div>
-              <div class="field">
-                <label for="art-paragraphs">Article body (separate paragraphs with a blank line)</label>
-                <textarea class="textarea-lg" id="art-paragraphs" required></textarea>
-                <span class="muted" id="art-word-counter">0 paragraphs · 0 words</span>
-              </div>
-              <div class="form-actions">
-                <button class="btn btn-solid" id="art-submit-btn" type="submit">Publish article</button>
-                <button class="btn" id="art-cancel-btn" type="button" hidden>Cancel edit</button>
-              </div>
-            </form>
-          </div>
-
-          <div class="manage-card">
-            <h2>Published articles</h2>
-            <div class="manage-list" id="manage-articles-list"></div>
-          </div>
-        </div>
-
-        <div data-manage-panel="documents" hidden>
-          <div class="manage-card">
-            <h2>Upload document</h2>
-            <p class="status-banner" id="doc-status" hidden></p>
-            <form class="manage-form" id="document-form">
-              <div class="field">
-                <label for="doc-file">File (PDF, Word .docx, text, CSV, or image)</label>
-                <input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,.csv,image/jpeg,image/png,image/webp" required />
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="doc-title">Title</label>
-                  <input id="doc-title" type="text" placeholder="Resume 2026" />
-                </div>
-                <div class="field">
-                  <label for="doc-category">Category</label>
-                  <input id="doc-category" type="text" placeholder="Resume / Clip / Press Kit" />
-                </div>
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="doc-date">Date</label>
-                  <input id="doc-date" type="date" required />
-                </div>
-                <div class="field">
-                  <label for="doc-description">Short description (optional)</label>
-                  <input id="doc-description" type="text" />
-                </div>
-              </div>
-              <div class="form-actions">
-                <button class="btn btn-solid" id="doc-submit-btn" type="submit">Upload document</button>
-              </div>
-            </form>
-          </div>
-
-          <div class="manage-card">
-            <h2>Uploaded documents</h2>
-            <div class="manage-list" id="manage-documents-list"></div>
-          </div>
-        </div>
-
-        <div data-manage-panel="profile" hidden>
-          <div class="manage-card">
-            <h2>Personal info</h2>
-            <p class="status-banner" id="profile-status" hidden></p>
-            <form class="manage-form" id="profile-form">
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="prof-name">Full name</label>
-                  <input id="prof-name" type="text" required />
-                </div>
-                <div class="field">
-                  <label for="prof-role">Role</label>
-                  <input id="prof-role" type="text" required />
-                </div>
-              </div>
-              <div class="field">
-                <label for="prof-headline">Hero summary</label>
-                <textarea class="textarea-sm" id="prof-headline"></textarea>
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="prof-publication">Publication / subtitle</label>
-                  <input id="prof-publication" type="text" />
-                </div>
-                <div class="field">
-                  <label for="prof-sections">Sections (comma-separated)</label>
-                  <input id="prof-sections" type="text" />
-                </div>
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="prof-author-url">External profile URL</label>
-                  <input id="prof-author-url" type="url" placeholder="https://..." />
-                </div>
-                <div class="field">
-                  <label for="prof-author-label">External profile button text</label>
-                  <input id="prof-author-label" type="text" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="prof-portrait-file">Portrait photo</label>
-                <div class="field-row">
-                  <img class="portrait-thumb" id="prof-portrait-preview" alt="Portrait preview" hidden />
-                  <input id="prof-portrait-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-                  <button class="btn" id="prof-clear-portrait-btn" type="button" hidden>Use default portrait</button>
-                </div>
-              </div>
-              <div class="field">
-                <label for="prof-bio">About bio paragraphs (separate with a blank line)</label>
-                <textarea class="textarea-md" id="prof-bio"></textarea>
-              </div>
-              <div class="field">
-                <label>About facts</label>
-                <div id="facts-editor"></div>
-                <div>
-                  <button class="btn" id="add-fact-btn" type="button">+ Add fact</button>
-                </div>
-              </div>
-              <div class="field">
-                <label for="prof-footer-note">Footer note</label>
-                <input id="prof-footer-note" type="text" />
-              </div>
-              <div class="form-actions">
-                <button class="btn btn-solid" id="prof-submit-btn" type="submit">Save personal info</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <div data-manage-panel="theme" hidden>
-          <div class="manage-card">
-            <h2>Site theme</h2>
-            <p class="theme-note">
-              Pick the look every visitor sees. Preview opens the site in a new tab with that look, without changing anything for visitors.
-            </p>
-            <p class="status-banner" id="theme-status" hidden></p>
-            <div class="theme-options" id="manage-theme-options"></div>
-            <p class="status-banner theme-builtin-note" id="theme-builtin-note" hidden></p>
-          </div>
-        </div>
-
-        <div data-manage-panel="account" hidden>
-          <div class="manage-card">
-            <h2>Change password</h2>
-            <p class="status-banner" id="password-status" hidden></p>
-            <form class="manage-form" id="password-form">
-              <div class="field">
-                <label for="pw-current">Current password</label>
-                <input id="pw-current" type="password" autocomplete="current-password" required />
-              </div>
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="pw-next">New password (min 8 characters)</label>
-                  <input id="pw-next" type="password" autocomplete="new-password" minlength="8" required />
-                </div>
-                <div class="field">
-                  <label for="pw-confirm">Confirm new password</label>
-                  <input id="pw-confirm" type="password" autocomplete="new-password" minlength="8" required />
-                </div>
-              </div>
-              <div class="form-actions">
-                <button class="btn btn-solid" id="pw-submit-btn" type="submit">Update password</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </section>
-      </div>
-    </main>
+{main}
 
 {footer_block("../", "Portfolio management", key_story)}
-    <script src="../assets/manage.js"></script>
+
+{popups}
+
+    <script src="{asset("../", "portfolio.js")}"></script>
+    <script src="{asset("../", "manage-ui.js")}"></script>
+    <script src="{asset("../", "manage.js")}"></script>
+    <script src="{asset("../", "manage-content.js")}"></script>
+    <script src="{asset("../", "manage-profile.js")}"></script>
   </body>
 </html>
 """

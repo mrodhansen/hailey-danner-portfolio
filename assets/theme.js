@@ -127,6 +127,14 @@
     bar.appendChild(stop);
 
     document.body.appendChild(bar);
+
+    // The page's bottom padding, and the Manage page's save bar and short messages, sit along
+    // the bottom of the window too. They read the bar's height from here to stay clear of it.
+    function shareHeight() {
+      root.style.setProperty('--preview-bar-height', bar.offsetHeight + 'px');
+    }
+    shareHeight();
+    window.addEventListener('resize', shareHeight);
   }
 
   document.addEventListener('DOMContentLoaded', showPreviewBar);

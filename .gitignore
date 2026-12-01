@@ -1,0 +1,2 @@
+# Python writes this folder when build.py loads manage_markup.py.
+__pycache__/

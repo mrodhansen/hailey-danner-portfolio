@@ -27,7 +27,6 @@
   --ink-soft: #3c3d42;
   --muted: #5c5d63;
   --blue: #1f45b0;
-  --go: #1b6b3c;
   --stop: #a8231c;
   --on-dark: #f7f5f0;
   --on-dark-muted: #b7b3ab;
@@ -42,40 +41,25 @@
   --paint: 3px;
   --header: 3.25rem;
 
-  /* What the shared rules in site.css read. */
+  /* What the shared rules in site.css and manage.css read. */
   --theme-color: #232427;
   --body-bg: var(--charcoal);
   --page: var(--paper);
-  --surface: var(--concrete);
-  --field-bg: #fff;
-  --hairline: var(--joint);
-  --rule: var(--paint) solid var(--ink);
+  --panel: #fff;
   --accent: var(--blue);
   --font-ui: var(--sans);
   --font-display: var(--display);
   --font-read: var(--serif);
   --display-stretch: 84%;
-  --display-stretch-tight: 78%;
-  --display-stretch-loose: 88%;
   --display-weight: 700;
   --display-tracking: -0.014em;
-  --display-tracking-tight: -0.025em;
   --btn-bg: var(--concrete);
   --btn-ink: var(--ink);
   --btn-hover-bg: var(--tan);
   --btn-hover-ink: var(--charcoal);
   --btn-solid-bg: var(--ink);
   --btn-solid-ink: var(--paper);
-  --btn-on-surface-bg: var(--paper);
   --btn-radius: 0;
-  --tab-bg: var(--concrete);
-  --tab-ink: var(--ink);
-  --tab-hover-bg: var(--tan);
-  --tab-hover-ink: var(--ink);
-  --tab-on-bg: var(--charcoal);
-  --tab-on-ink: var(--on-dark);
-  --field-border: 0 solid transparent;
-  --field-rule: var(--paint) solid var(--ink);
   --field-radius: 0;
   --box-radius: 0;
   --notice-bg: var(--concrete);
@@ -1211,6 +1195,64 @@
   text-decoration: underline;
   text-decoration-thickness: var(--paint);
   text-underline-offset: 0.13em;
+}
+
+/* The article preview on the Manage page shows a story in a box 46rem wide at most. It takes the
+   one-column layout the story page has on a tablet, and its sizes stop growing where a window
+   that wide would put them, however wide the real window is. */
+[data-theme='street'] .m-preview .story-head {
+  padding-block: 1.5rem 1.85rem;
+}
+
+[data-theme='street'] .m-preview .story-head h1 {
+  font-size: clamp(2.3rem, 6.3vw, 2.9rem);
+}
+
+[data-theme='street'] .m-preview .story-head .dek {
+  margin-top: 1rem;
+  font-size: 1.25rem;
+}
+
+[data-theme='street'] .m-preview .story-layout {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 1.85rem 2rem;
+}
+
+[data-theme='street'] .m-preview .story-rail {
+  position: static;
+  margin-bottom: 1.75rem;
+}
+
+[data-theme='street'] .m-preview .story-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr);
+  gap: 0 1.25rem;
+}
+
+[data-theme='street'] .m-preview .story-facts dd {
+  font-size: 1.05rem;
+}
+
+[data-theme='street'] .m-preview .photo-figure {
+  margin-bottom: 1.75rem;
+}
+
+[data-theme='street'] .m-preview .story-text {
+  font-size: 1.16rem;
+}
+
+[data-theme='street'] .m-preview .story-text p.says {
+  text-indent: 0;
+}
+
+[data-theme='street'] .m-preview .story-text p.says::before {
+  left: -0.8rem;
+  width: 3px;
+}
+
+[data-theme='street'] .m-preview .story-text p.kicker {
+  padding: 1.4rem 1.4rem 1.6rem;
+  font-size: 1.45rem;
 }
 
 /* Tablet and down */

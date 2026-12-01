@@ -25,7 +25,6 @@
   --espresso: #3a2b21;
   --mocha: #47362b;
   --peach: #f0b68c;
-  --go: #2f6b3a;
   --stop: #a8231c;
 
   --display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
@@ -37,40 +36,25 @@
   --header: 3.75rem;
   --round: 20px;
 
-  /* What the shared rules in site.css read. */
+  /* What the shared rules in site.css and manage.css read. */
   --theme-color: #f7efe2;
   --body-bg: var(--oat);
   --page: var(--cream);
-  --surface: var(--oat);
-  --field-bg: var(--card);
-  --hairline: var(--line);
-  --rule: 1px solid var(--line);
+  --panel: var(--card);
   --accent: var(--rust);
   --font-ui: var(--serif);
   --font-display: var(--display);
   --font-read: var(--serif);
   --display-stretch: 100%;
-  --display-stretch-tight: 100%;
-  --display-stretch-loose: 100%;
   --display-weight: 600;
   --display-tracking: -0.015em;
-  --display-tracking-tight: -0.022em;
   --btn-bg: var(--oat);
   --btn-ink: var(--ink);
   --btn-hover-bg: var(--ink);
   --btn-hover-ink: var(--cream);
   --btn-solid-bg: var(--rust);
   --btn-solid-ink: var(--on-rust);
-  --btn-on-surface-bg: var(--card);
   --btn-radius: 999px;
-  --tab-bg: var(--oat);
-  --tab-ink: var(--ink);
-  --tab-hover-bg: var(--ink);
-  --tab-hover-ink: var(--cream);
-  --tab-on-bg: var(--rust);
-  --tab-on-ink: var(--on-rust);
-  --field-border: 1px solid #9a8468;
-  --field-rule: 1px solid #9a8468;
   --field-radius: 10px;
   --box-radius: 18px;
   --notice-bg: var(--oat);
@@ -1089,6 +1073,32 @@
   font-weight: 600;
   line-height: 1.18;
   letter-spacing: -0.012em;
+}
+
+/* The article preview on the Manage page shows a story in a box 46rem wide at most. Its sizes stop
+   growing where a window that wide would put them, however wide the real window is. */
+[data-theme='fall'] .m-preview .story-head {
+  padding-block: 1.4rem 1.75rem;
+}
+
+[data-theme='fall'] .m-preview .story-head h1 {
+  font-size: clamp(2.2rem, 5.7vw, 2.6rem);
+}
+
+[data-theme='fall'] .m-preview .story-head .dek {
+  font-size: 1.15rem;
+}
+
+[data-theme='fall'] .m-preview .story-layout {
+  padding-bottom: 2rem;
+}
+
+[data-theme='fall'] .m-preview .story-text {
+  font-size: 1.14rem;
+}
+
+[data-theme='fall'] .m-preview .story-text p.kicker {
+  font-size: 1.4rem;
 }
 
 /* Tablet and down */

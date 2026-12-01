@@ -19,7 +19,6 @@
   --ink-soft: #3b3c41;
   --muted: #63646a;
   --marker: #ffe566;
-  --go: #1b6b3c;
   --stop: #a8231c;
 
   --sans: 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif;
@@ -30,40 +29,25 @@
   --paint: 2px;
   --header: 3.5rem;
 
-  /* What the shared rules in site.css read. */
+  /* What the shared rules in site.css and manage.css read. */
   --theme-color: #ffffff;
   --body-bg: var(--white);
   --page: var(--white);
-  --surface: var(--wash);
-  --field-bg: var(--white);
-  --hairline: var(--line);
-  --rule: 1px solid var(--ink);
+  --panel: var(--white);
   --accent: var(--ink);
   --font-ui: var(--sans);
   --font-display: var(--sans);
   --font-read: var(--sans);
   --display-stretch: 100%;
-  --display-stretch-tight: 100%;
-  --display-stretch-loose: 100%;
   --display-weight: 600;
   --display-tracking: -0.02em;
-  --display-tracking-tight: -0.03em;
   --btn-bg: var(--wash);
   --btn-ink: var(--ink);
   --btn-hover-bg: var(--marker);
   --btn-hover-ink: var(--ink);
   --btn-solid-bg: var(--ink);
   --btn-solid-ink: var(--white);
-  --btn-on-surface-bg: var(--white);
   --btn-radius: 4px;
-  --tab-bg: var(--wash);
-  --tab-ink: var(--ink);
-  --tab-hover-bg: var(--marker);
-  --tab-hover-ink: var(--ink);
-  --tab-on-bg: var(--ink);
-  --tab-on-ink: var(--white);
-  --field-border: 1px solid #8a8b90;
-  --field-rule: 1px solid #8a8b90;
   --field-radius: 4px;
   --box-radius: 6px;
   --notice-bg: var(--wash);
@@ -859,6 +843,32 @@
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.015em;
+}
+
+/* The article preview on the Manage page shows a story in a box 46rem wide at most. Its sizes stop
+   growing where a window that wide would put them, however wide the real window is. */
+[data-theme='syllabus'] .m-preview .story-head {
+  padding-block: 1.4rem 1.5rem;
+}
+
+[data-theme='syllabus'] .m-preview .story-head h1 {
+  font-size: clamp(2rem, 5vw, 2.3rem);
+}
+
+[data-theme='syllabus'] .m-preview .story-head .dek {
+  font-size: 1.1rem;
+}
+
+[data-theme='syllabus'] .m-preview .story-layout {
+  padding-bottom: 2rem;
+}
+
+[data-theme='syllabus'] .m-preview .story-text {
+  font-size: 1.06rem;
+}
+
+[data-theme='syllabus'] .m-preview .story-text p.kicker {
+  font-size: 1.25rem;
 }
 
 /* Tablet and down: the section name moves above its content. */

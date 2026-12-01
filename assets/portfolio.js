@@ -503,10 +503,9 @@
     renderAbout(portfolio);
   }
 
-  function renderArticleBody(article, portfolio, totalArticles) {
-    document.title = article.title + ' · ' + portfolio.name;
-    setText('story-no', storyPosition(article.number, totalArticles));
-
+  // Fills the story elements (ids starting with "story-") that are on the page. The story page and
+  // the article preview popup in /manage/ both use it, so the preview matches what visitors see.
+  function renderArticleBody(article, portfolio) {
     var sourceBar = byId('story-source-bar');
     if (sourceBar) {
       if (article.sourceUrl && isSafeHttpUrl(article.sourceUrl)) {
@@ -626,7 +625,9 @@
 
   function renderDynamicStory(data) {
     applyPortfolioChrome(data.portfolio, data.totalArticles, null);
-    renderArticleBody(data.article, data.portfolio, data.totalArticles);
+    document.title = data.article.title + ' · ' + data.portfolio.name;
+    setText('story-no', storyPosition(data.article.number, data.totalArticles));
+    renderArticleBody(data.article, data.portfolio);
 
     var statusEl = byId('story-status');
     if (statusEl) statusEl.hidden = true;
@@ -705,6 +706,18 @@
         });
     }
   }
+
+  // The Manage page (assets/manage.js and the three files beside it) reuses these instead of
+  // keeping its own copies.
+  window.PortfolioRender = {
+    apiBase: apiBase,
+    slug: slug,
+    resolveApiUrl: resolveApiUrl,
+    apDate: apDate,
+    formatBytes: formatBytes,
+    renderParagraph: renderParagraph,
+    renderArticleBody: renderArticleBody,
+  };
 
   document.addEventListener('DOMContentLoaded', init);
 })();

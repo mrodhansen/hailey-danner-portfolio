@@ -1,10 +1,13 @@
 /*
-  Shared by every theme: the reset, small helpers, buttons, notices and the
-  whole Manage page.
+  Shared by every page and every theme: the reset, small helpers, buttons, the
+  story page's notice and the theme-preview bar. The Manage page adds
+  manage.css on top.
 
-  Nothing here names a colour or a typeface. Each theme file (theme-street.css,
-  theme-syllabus.css, theme-fall.css) sets the variables these rules read, and
-  styles the public pages itself under its own [data-theme='...'] selector.
+  Colours and typefaces come from the theme: each theme file
+  (theme-street.css, theme-syllabus.css, theme-fall.css) sets the variables
+  these rules and manage.css read, and styles the public pages itself under
+  its own [data-theme='...'] selector. The one exception is the theme-preview
+  bar, which looks the same whatever theme is showing.
 */
 
 *,
@@ -47,9 +50,8 @@ main {
   background: var(--page);
 }
 
-/* These two pages fill in after they load. A full-height page keeps the footer from jumping when they do. */
-main[data-portfolio-page='story'],
-.manage-main {
+/* The story page fills in after it loads. A full-height page keeps the footer from jumping when it does. */
+main[data-portfolio-page='story'] {
   min-height: 100vh;
 }
 
@@ -111,10 +113,6 @@ p {
   left: 0.5rem;
 }
 
-.muted {
-  color: var(--muted);
-}
-
 /* Arrows are drawn, not typed, so they keep one weight in every font. */
 .arrow {
   display: inline-block;
@@ -173,21 +171,7 @@ p {
   color: var(--btn-solid-ink);
 }
 
-.btn-danger {
-  color: var(--stop);
-}
-
-.btn-danger:hover {
-  background: var(--stop);
-  color: #fff;
-}
-
-.btn:disabled {
-  opacity: 0.55;
-  cursor: progress;
-}
-
-/* Notices. Green means it worked and red means it did not. */
+/* The story page's "Loading story…" notice. It turns red when the story cannot be shown. */
 .status-banner {
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
@@ -195,11 +179,6 @@ p {
   background: var(--notice-bg);
   font-size: 0.92rem;
   font-weight: 500;
-}
-
-.status-banner.is-ok {
-  background: var(--go);
-  color: #fff;
 }
 
 .status-banner.is-error {
@@ -214,342 +193,6 @@ p {
 
 .story-status .status-banner {
   margin-block: 0.5rem clamp(2rem, 5vw, 4rem);
-}
-
-/* Manage page. One layout for every theme; the theme supplies colours, type and corner shapes. */
-.manage-main {
-  padding: clamp(2rem, 5vw, 3.5rem) var(--gutter) clamp(3rem, 6vw, 5rem);
-}
-
-.wrap-form {
-  max-width: 52rem;
-  margin-inline: auto;
-}
-
-.manage-title {
-  margin-top: 0.5rem;
-  font-stretch: var(--display-stretch-tight);
-  font-size: clamp(2.5rem, 6vw, 4rem);
-  line-height: 0.92;
-  letter-spacing: var(--display-tracking-tight);
-}
-
-.manage-intro {
-  max-width: 40ch;
-  margin-top: 1rem;
-  font-family: var(--font-read);
-  font-size: 1.3rem;
-  line-height: 1.3;
-  color: var(--ink-soft);
-  text-wrap: pretty;
-}
-
-.manage-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.manage-user {
-  margin-top: 0.3rem;
-  font-family: var(--font-display);
-  font-stretch: var(--display-stretch-loose);
-  font-size: 1.3rem;
-  font-weight: var(--display-weight);
-  line-height: 1.2;
-}
-
-.manage-bar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.manage-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 1.5rem;
-  border-bottom: var(--rule);
-}
-
-.manage-tabs button {
-  min-height: 2.6rem;
-  padding: 0 1.05rem;
-  border: 0;
-  border-radius: var(--btn-radius);
-  background: var(--tab-bg);
-  color: var(--tab-ink);
-  font-family: var(--font-ui);
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.manage-tabs button:hover {
-  background: var(--tab-hover-bg);
-  color: var(--tab-hover-ink);
-}
-
-.manage-tabs button[aria-pressed='true'] {
-  background: var(--tab-on-bg);
-  color: var(--tab-on-ink);
-}
-
-.login-card,
-.manage-card {
-  --btn-bg: var(--btn-on-surface-bg);
-  margin-bottom: 1.5rem;
-  padding: clamp(1.25rem, 3vw, 2rem);
-  border-radius: var(--box-radius);
-  background: var(--surface);
-}
-
-.login-card {
-  max-width: 30rem;
-  margin-top: 1.75rem;
-}
-
-.manage-card h2 {
-  margin-bottom: 1.25rem;
-  font-size: 1.6rem;
-}
-
-.manage-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-}
-
-.form-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.1rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-.field label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-
-.field input,
-.field select,
-.field textarea,
-.fact-edit-row input {
-  width: 100%;
-  min-height: 2.6rem;
-  padding: 0.55rem 0.7rem;
-  border: var(--field-border);
-  border-bottom: var(--field-rule);
-  border-radius: var(--field-radius);
-  background: var(--field-bg);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 1rem;
-}
-
-.field input[type='file'] {
-  padding: 0.45rem 0.7rem;
-  font-size: 0.88rem;
-}
-
-.field textarea {
-  font-family: var(--font-read);
-  font-size: 1.1rem;
-  line-height: 1.45;
-  resize: vertical;
-}
-
-.field input:focus-visible,
-.field select:focus-visible,
-.field textarea:focus-visible,
-.fact-edit-row input:focus-visible {
-  outline-offset: 0;
-}
-
-.field-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.field-row input[type='file'] {
-  flex: 1 1 14rem;
-  width: auto;
-}
-
-.field .muted {
-  font-size: 0.85rem;
-}
-
-.field .textarea-sm {
-  min-height: 4.5rem;
-}
-
-.field .textarea-md {
-  min-height: 10rem;
-}
-
-.field .textarea-lg {
-  min-height: 18rem;
-}
-
-.form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.manage-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.manage-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  padding-block: 1rem;
-  border-top: 1px solid var(--hairline);
-}
-
-.manage-item:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.manage-item-info {
-  flex: 1 1 18rem;
-  min-width: 0;
-}
-
-.manage-item-info h3 {
-  margin-top: 0.35rem;
-  font-size: 1.2rem;
-  line-height: 1.12;
-}
-
-.manage-item-info .muted {
-  margin-top: 0.3rem;
-  font-size: 0.9rem;
-}
-
-.manage-item-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.fact-edit-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.portrait-thumb {
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: var(--field-radius);
-  object-fit: cover;
-}
-
-/* Theme picker on the Manage page. The little pictures use each theme's own colours, whatever theme is showing. */
-.theme-note {
-  margin-bottom: 1.25rem;
-  color: var(--ink-soft);
-}
-
-.theme-options {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.theme-option {
-  --btn-bg: var(--surface);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--box-radius);
-  background: var(--field-bg);
-}
-
-.theme-option label {
-  display: flex;
-  flex: 1 1 18rem;
-  align-items: center;
-  gap: 1rem;
-  min-width: 0;
-  cursor: pointer;
-}
-
-.theme-option input {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0;
-  accent-color: var(--ink);
-}
-
-.theme-swatch {
-  flex: none;
-  width: 5.5rem;
-  height: 3.6rem;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--hairline);
-}
-
-.theme-swatch[data-swatch='street'] {
-  background: linear-gradient(#232427 0 16%, #f7f5f0 16% 52%, #cda57a 52% 68%, #e7e4dd 68%);
-}
-
-.theme-swatch[data-swatch='syllabus'] {
-  background:
-    linear-gradient(90deg, #ffe566 0 46%, transparent 46%) 12% 30% / 100% 12% no-repeat,
-    linear-gradient(#fff 0 52%, #131416 52% 54%, #fff 54% 70%, #e4e4e1 70% 72%, #fff 72% 86%, #e4e4e1 86% 88%, #fff 88%);
-}
-
-.theme-swatch[data-swatch='fall'] {
-  background:
-    radial-gradient(circle at 22% 34%, #a4471f 0 0.62rem, transparent 0.66rem),
-    linear-gradient(#f7efe2 0 62%, #efe3cf 62%);
-}
-
-.theme-builtin-note {
-  margin: 1rem 0 0;
-}
-
-.theme-text {
-  min-width: 0;
-}
-
-.theme-name {
-  display: block;
-  font-weight: 700;
-}
-
-.theme-desc {
-  display: block;
-  font-size: 0.9rem;
-  line-height: 1.35;
-  color: var(--muted);
 }
 
 /* Shown while one browser tab is trying a theme out. Its colours never change with the theme. */
@@ -589,15 +232,9 @@ p {
   outline-offset: 2px;
 }
 
+/* theme.js measures the bar, which is taller on a phone, so the page can leave exactly that much room. */
 .is-previewing body {
-  padding-bottom: 3.5rem;
-}
-
-@media (max-width: 680px) {
-  .form-grid-2,
-  .fact-edit-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  padding-bottom: var(--preview-bar-height);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -617,8 +254,7 @@ p {
     background: CanvasText;
   }
 
-  .btn,
-  .manage-tabs button {
+  .btn {
     border: 1px solid ButtonText;
   }
 }

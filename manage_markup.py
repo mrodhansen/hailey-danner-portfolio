@@ -1,0 +1,569 @@
+"""The Manage page's own markup: its screens and its popups.
+
+build.py wraps these in the page's shell (head, site header, footer and
+scripts). assets/manage.js and the three files beside it find every element
+here by its id, so an id changed here has to change there too.
+"""
+
+
+def manage_main(portrait, image_types, arrow_left, arrow_out):
+    """The sign-in form and the signed-in screens.
+
+    portrait is the address of the default photo. arrow_left and arrow_out are
+    the arrow icons build.py draws.
+    """
+    return f"""    <main class="manage-main" id="manage">
+      <div class="wrap-form">
+        <div class="m-gate" id="checking-view">
+          <p id="checking-text" role="status">Checking your sign-in…</p>
+          <button class="m-btn" id="checking-retry-btn" type="button" hidden>Try again</button>
+        </div>
+
+        <section class="m-login" id="login-view" hidden>
+          <h1 class="m-title">Sign in</h1>
+          <p class="m-sub">Manage your articles, documents and profile.</p>
+          <form class="m-form" id="login-form">
+            <p class="m-alert" id="login-status" aria-live="polite" hidden></p>
+            <div class="m-field">
+              <label class="m-label" for="login-username">Username</label>
+              <input
+                class="m-input"
+                id="login-username"
+                type="text"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+              />
+            </div>
+            <div class="m-field">
+              <label class="m-label" for="login-password">Password</label>
+              <input class="m-input" id="login-password" type="password" autocomplete="current-password" required />
+            </div>
+            <button class="m-btn m-btn-primary" id="login-submit-btn" type="submit">Sign in</button>
+          </form>
+          <p class="m-login-back"><a href="../">{arrow_left} Back to the site</a></p>
+        </section>
+
+        <section id="manage-view" hidden>
+          <header class="m-head">
+            <div>
+              <h1 class="m-title">Manage</h1>
+              <p class="m-sub" id="signed-in-user"></p>
+            </div>
+            <div class="m-head-actions">
+              <a class="m-btn m-btn-quiet" href="../" target="_blank" rel="noopener">View site {arrow_out}</a>
+              <button class="m-btn m-btn-quiet" id="logout-btn" type="button">Sign out</button>
+            </div>
+          </header>
+
+          <div class="m-alert m-alert-row" id="manage-alert" role="alert" hidden>
+            <span id="manage-alert-text"></span>
+            <button class="m-btn m-btn-sm" id="manage-alert-retry-btn" type="button">Try again</button>
+          </div>
+
+          <div class="m-tabs" role="tablist" aria-label="What to manage">
+            <button type="button" role="tab" id="tab-articles" aria-controls="panel-articles" aria-selected="true">
+              Articles
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-documents"
+              aria-controls="panel-documents"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Documents
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-profile"
+              aria-controls="panel-profile"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Profile
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-settings"
+              aria-controls="panel-settings"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Settings
+            </button>
+          </div>
+
+          <div role="tabpanel" id="panel-articles" aria-labelledby="tab-articles">
+            <div class="m-toolbar">
+              <p class="m-count" id="articles-count"></p>
+              <button class="m-btn m-btn-primary" id="new-article-btn" type="button">New article</button>
+            </div>
+            <ul class="m-list" id="manage-articles-list"></ul>
+          </div>
+
+          <div role="tabpanel" id="panel-documents" aria-labelledby="tab-documents" hidden>
+            <div class="m-toolbar">
+              <p class="m-count" id="documents-count"></p>
+              <button class="m-btn m-btn-primary" id="new-document-btn" type="button">Upload document</button>
+            </div>
+            <ul class="m-list" id="manage-documents-list"></ul>
+          </div>
+
+          <div role="tabpanel" id="panel-profile" aria-labelledby="tab-profile" hidden>
+            <form class="m-panel m-form" id="profile-form">
+              <section class="m-group" aria-labelledby="profile-basics-title">
+                <h2 class="m-group-title" id="profile-basics-title">Basics</h2>
+                <div class="m-grid-2">
+                  <div class="m-field">
+                    <label class="m-label" for="prof-name">Name</label>
+                    <input class="m-input" id="prof-name" type="text" autocomplete="name" required />
+                  </div>
+                  <div class="m-field">
+                    <label class="m-label" for="prof-role">Role</label>
+                    <input class="m-input" id="prof-role" type="text" required />
+                  </div>
+                </div>
+                <div class="m-field">
+                  <label class="m-label" for="prof-publication">Publication</label>
+                  <input class="m-input" id="prof-publication" type="text" aria-describedby="prof-publication-hint" />
+                  <p class="m-hint" id="prof-publication-hint">
+                    Where you publish. Shown around the site and in article bylines.
+                  </p>
+                </div>
+                <div class="m-field">
+                  <span class="m-label" id="prof-portrait-label">Photo</span>
+                  <div class="m-portrait">
+                    <img
+                      class="m-portrait-img"
+                      id="prof-portrait-preview"
+                      src="{portrait}"
+                      data-default-src="{portrait}"
+                      alt="Your current photo"
+                    />
+                    <div class="m-portrait-side">
+                      <div class="m-button-row">
+                        <label class="m-btn m-btn-sm">
+                          <input
+                            class="sr-only"
+                            id="prof-portrait-file"
+                            type="file"
+                            accept="{image_types}"
+                            aria-labelledby="prof-portrait-label"
+                          />
+                          Change photo
+                        </label>
+                        <button class="m-btn m-btn-sm m-btn-quiet" id="prof-clear-portrait-btn" type="button" hidden>
+                          Use the default photo
+                        </button>
+                      </div>
+                      <p class="m-hint" id="prof-portrait-note">JPG, PNG, WebP or GIF, up to 10 MB.</p>
+                      <p class="m-field-error" id="prof-portrait-error" role="alert" hidden></p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="m-group" aria-labelledby="profile-home-title">
+                <h2 class="m-group-title" id="profile-home-title">Home page</h2>
+                <div class="m-field">
+                  <label class="m-label" for="prof-headline">Introduction</label>
+                  <textarea
+                    class="m-input"
+                    id="prof-headline"
+                    rows="3"
+                    aria-describedby="prof-headline-hint"
+                  ></textarea>
+                  <p class="m-hint" id="prof-headline-hint">A sentence or two at the top of your home page.</p>
+                </div>
+                <div class="m-field">
+                  <div class="m-grid-2">
+                    <div class="m-field">
+                      <label class="m-label" for="prof-author-url"
+                        >Author page link <span class="m-optional">optional</span></label
+                      >
+                      <input class="m-input" id="prof-author-url" type="url" placeholder="https://" />
+                    </div>
+                    <div class="m-field">
+                      <label class="m-label" for="prof-author-label">Link text</label>
+                      <input class="m-input" id="prof-author-label" type="text" />
+                    </div>
+                  </div>
+                  <p class="m-hint">Adds a link at the top of your home page that leads to your author page elsewhere.</p>
+                </div>
+              </section>
+
+              <section class="m-group" aria-labelledby="profile-about-title">
+                <h2 class="m-group-title" id="profile-about-title">About</h2>
+                <div class="m-field">
+                  <label class="m-label" for="prof-bio">Bio</label>
+                  <textarea class="m-input" id="prof-bio" rows="8" aria-describedby="prof-bio-hint"></textarea>
+                  <p class="m-hint" id="prof-bio-hint">Leave a blank line between paragraphs.</p>
+                </div>
+                <div class="m-field">
+                  <span class="m-label" id="facts-label">Quick facts</span>
+                  <p class="m-hint">A short list in your About section, such as your role and what you cover.</p>
+                  <div class="m-facts" id="facts-editor" role="group" aria-labelledby="facts-label"></div>
+                  <div>
+                    <button class="m-btn m-btn-sm" id="add-fact-btn" type="button">Add a fact</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="m-group" aria-labelledby="profile-site-title">
+                <h2 class="m-group-title" id="profile-site-title">Site details</h2>
+                <div class="m-field">
+                  <label class="m-label" for="prof-sections">Article sections</label>
+                  <input class="m-input" id="prof-sections" type="text" required aria-describedby="prof-sections-hint" />
+                  <p class="m-hint" id="prof-sections-hint">
+                    The categories you file articles under, separated by commas.
+                  </p>
+                </div>
+                <div class="m-field">
+                  <label class="m-label" for="prof-footer-note">Footer note <span class="m-optional">optional</span></label>
+                  <input class="m-input" id="prof-footer-note" type="text" aria-describedby="prof-footer-hint" />
+                  <p class="m-hint" id="prof-footer-hint">Small print at the bottom of every page.</p>
+                </div>
+              </section>
+
+              <div class="m-savebar">
+                <p class="m-form-error" id="profile-error" role="alert" hidden></p>
+                <p class="m-savebar-note" id="profile-unsaved-note" hidden>You have unsaved changes.</p>
+                <button class="m-btn m-btn-primary" id="prof-submit-btn" type="submit">Save changes</button>
+              </div>
+            </form>
+          </div>
+
+          <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+            <section class="m-panel m-form" aria-labelledby="theme-title">
+              <div>
+                <h2 class="m-group-title" id="theme-title">Theme</h2>
+                <p class="m-hint">
+                  How your site looks to visitors. Your choice is saved as soon as you pick it. Preview opens the
+                  site in a new tab with that look, without changing anything for visitors.
+                </p>
+              </div>
+              <p class="m-form-error" id="theme-error" role="alert" hidden></p>
+              <div class="theme-options" id="manage-theme-options" role="radiogroup" aria-labelledby="theme-title"></div>
+              <p class="m-alert" id="theme-note" hidden></p>
+            </section>
+
+            <form class="m-panel m-form" id="password-form" aria-labelledby="password-title">
+              <h2 class="m-group-title" id="password-title">Password</h2>
+              <input
+                class="sr-only"
+                id="pw-username"
+                type="text"
+                autocomplete="username"
+                tabindex="-1"
+                aria-hidden="true"
+                readonly
+              />
+              <div class="m-field m-field-narrow">
+                <label class="m-label" for="pw-current">Current password</label>
+                <input class="m-input" id="pw-current" type="password" autocomplete="current-password" required />
+              </div>
+              <div class="m-grid-2">
+                <div class="m-field">
+                  <label class="m-label" for="pw-next">New password</label>
+                  <input
+                    class="m-input"
+                    id="pw-next"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    required
+                    aria-describedby="pw-next-hint"
+                  />
+                  <p class="m-hint" id="pw-next-hint">At least 8 characters.</p>
+                </div>
+                <div class="m-field">
+                  <label class="m-label" for="pw-confirm">Repeat new password</label>
+                  <input
+                    class="m-input"
+                    id="pw-confirm"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    required
+                  />
+                </div>
+              </div>
+              <p class="m-form-error" id="password-error" role="alert" hidden></p>
+              <div>
+                <button class="m-btn m-btn-primary" id="pw-submit-btn" type="submit">Update password</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>"""
+
+
+def manage_popups(story_body, image_types, document_types, arrow_out):
+    """The popups for writing, previewing and uploading, the question popup,
+    and the area where short messages appear.
+
+    story_body is the empty story layout the story page also uses, already
+    indented to sit inside the preview popup.
+    """
+    return f"""    <dialog class="m-dialog" id="article-dialog" aria-labelledby="article-dialog-title">
+      <form class="m-dialog-form" id="article-form">
+        <header class="m-dialog-head">
+          <h2 class="m-dialog-title" id="article-dialog-title">New article</h2>
+          <button class="m-icon-btn" type="button" data-dialog-close aria-label="Close">×</button>
+        </header>
+        <div class="m-dialog-body m-form">
+          <div class="m-field">
+            <label class="m-label" for="art-title">Headline</label>
+            <input class="m-input" id="art-title" type="text" required />
+          </div>
+          <div class="m-field">
+            <label class="m-label" for="art-dek">Summary <span class="m-optional">optional</span></label>
+            <textarea class="m-input" id="art-dek" rows="2" aria-describedby="art-dek-hint"></textarea>
+            <p class="m-hint" id="art-dek-hint">One or two sentences shown under the headline.</p>
+          </div>
+          <div class="m-field">
+            <div class="m-label-row">
+              <label class="m-label" for="art-paragraphs">Article text</label>
+              <label class="m-btn m-btn-sm m-btn-quiet">
+                <input class="sr-only" id="art-import-file" type="file" accept=".docx,.txt,.md" />
+                Import a Word or text file
+              </label>
+            </div>
+            <textarea
+              class="m-input m-input-body"
+              id="art-paragraphs"
+              rows="10"
+              required
+              aria-describedby="art-paragraphs-hint"
+            ></textarea>
+            <p class="m-hint m-hint-split">
+              <span id="art-paragraphs-hint">Leave a blank line between paragraphs.</span>
+              <span id="art-word-counter">0 words</span>
+            </p>
+            <p class="m-hint" id="art-import-status" role="status" hidden></p>
+            <p class="m-field-error" id="art-import-error" role="alert" hidden></p>
+          </div>
+          <div class="m-grid-2">
+            <div class="m-field">
+              <label class="m-label" for="art-section">Section</label>
+              <select class="m-input" id="art-section" required></select>
+            </div>
+            <div class="m-field">
+              <label class="m-label" for="art-date">Date published</label>
+              <input class="m-input" id="art-date" type="date" required />
+            </div>
+          </div>
+          <div class="m-field">
+            <span class="m-label" id="art-photo-label">Cover photo <span class="m-optional">optional</span></span>
+            <label class="m-drop" id="art-photo-drop">
+              <input
+                class="sr-only"
+                id="art-image-file"
+                type="file"
+                accept="{image_types}"
+                aria-labelledby="art-photo-label"
+              />
+              <span class="m-drop-main">Choose a photo</span>
+              <span class="m-drop-hint">or drag one here. JPG, PNG, WebP or GIF, up to 10 MB.</span>
+            </label>
+            <div class="m-photo" id="art-photo-current" hidden>
+              <img class="m-photo-img" id="art-photo-preview" alt="" />
+              <div class="m-photo-side">
+                <p class="m-hint" id="art-photo-status" role="status" hidden></p>
+                <div class="m-button-row">
+                  <button class="m-btn m-btn-sm" id="art-replace-image-btn" type="button">Replace</button>
+                  <button class="m-btn m-btn-sm m-btn-quiet" id="art-clear-image-btn" type="button">Remove</button>
+                </div>
+              </div>
+            </div>
+            <p class="m-field-error" id="art-photo-error" role="alert" hidden></p>
+          </div>
+          <div class="m-grid-2" id="art-photo-details" hidden>
+            <div class="m-field">
+              <label class="m-label" for="art-image-credit">Photo credit <span class="m-optional">optional</span></label>
+              <input class="m-input" id="art-image-credit" type="text" placeholder="Photo: Name / Publication" />
+            </div>
+            <div class="m-field">
+              <label class="m-label" for="art-image-alt"
+                >Photo description <span class="m-optional">optional</span></label
+              >
+              <input class="m-input" id="art-image-alt" type="text" aria-describedby="art-image-alt-hint" />
+              <p class="m-hint" id="art-image-alt-hint">Read aloud to people who can’t see the photo.</p>
+            </div>
+          </div>
+
+          <details class="m-more" id="art-more">
+            <summary>More options</summary>
+            <div class="m-more-body m-form">
+              <div class="m-field">
+                <label class="m-label" for="art-authors">Byline</label>
+                <input class="m-input" id="art-authors" type="text" aria-describedby="art-authors-hint" />
+                <p class="m-hint" id="art-authors-hint">
+                  Who wrote it. Separate names with commas if you shared the byline.
+                </p>
+              </div>
+              <div class="m-field">
+                <div class="m-grid-2">
+                  <div class="m-field">
+                    <label class="m-label" for="art-source-url">Link to the original</label>
+                    <input class="m-input" id="art-source-url" type="url" placeholder="https://" />
+                  </div>
+                  <div class="m-field">
+                    <label class="m-label" for="art-source-label">Published by</label>
+                    <input class="m-input" id="art-source-label" type="text" placeholder="The Arbiter" />
+                  </div>
+                </div>
+                <p class="m-hint">If the article first ran somewhere else, readers get a link to the original.</p>
+              </div>
+              <div class="m-field">
+                <label class="m-label" for="art-ext-image">Photo link</label>
+                <input
+                  class="m-input"
+                  id="art-ext-image"
+                  type="url"
+                  placeholder="https://"
+                  aria-describedby="art-ext-image-hint"
+                />
+                <p class="m-hint" id="art-ext-image-hint">
+                  Use a photo that is already online as the cover, instead of uploading one.
+                </p>
+              </div>
+              <div class="m-field">
+                <span class="m-label" id="art-attach-label">File to download</span>
+                <div class="m-button-row">
+                  <span class="m-attach-name" id="art-attach-status">No file attached</span>
+                  <label class="m-btn m-btn-sm">
+                    <input
+                      class="sr-only"
+                      id="art-attach-file"
+                      type="file"
+                      accept="{document_types}"
+                      aria-labelledby="art-attach-label"
+                    />
+                    <span id="art-attach-pick-text">Attach a file</span>
+                  </label>
+                  <button class="m-btn m-btn-sm m-btn-quiet" id="art-clear-attach-btn" type="button" hidden>
+                    Remove
+                  </button>
+                </div>
+                <p class="m-hint">Readers can download it from the article, for example a PDF. Up to 25 MB.</p>
+                <p class="m-field-error" id="art-attach-error" role="alert" hidden></p>
+              </div>
+              <div class="m-field">
+                <label class="m-label" for="art-slug">Web address</label>
+                <input
+                  class="m-input"
+                  id="art-slug"
+                  type="text"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  aria-describedby="art-slug-hint"
+                />
+                <p class="m-hint" id="art-slug-hint"></p>
+              </div>
+            </div>
+          </details>
+        </div>
+        <footer class="m-dialog-foot">
+          <p class="m-form-error" id="article-error" role="alert" hidden></p>
+          <button class="m-btn" type="button" data-dialog-close>Cancel</button>
+          <button class="m-btn m-btn-primary" id="art-submit-btn" type="submit">Publish</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="m-dialog" id="article-view-dialog" aria-labelledby="article-view-title">
+      <header class="m-dialog-head">
+        <h2 class="m-dialog-title" id="article-view-title">Article preview</h2>
+        <button class="m-icon-btn" type="button" data-dialog-close aria-label="Close">×</button>
+      </header>
+      <div class="m-dialog-body m-preview" id="article-view-body">
+        <article>
+{story_body}
+        </article>
+      </div>
+      <footer class="m-dialog-foot">
+        <a class="m-btn m-btn-quiet m-foot-start" id="article-view-open" href="../" target="_blank" rel="noopener"
+          >Open on the site {arrow_out}</a
+        >
+        <button class="m-btn" type="button" data-dialog-close>Close</button>
+        <button class="m-btn m-btn-primary" id="article-view-edit-btn" type="button">Edit</button>
+      </footer>
+    </dialog>
+
+    <dialog class="m-dialog m-dialog-narrow" id="document-dialog" aria-labelledby="document-dialog-title">
+      <form class="m-dialog-form" id="document-form">
+        <header class="m-dialog-head">
+          <h2 class="m-dialog-title" id="document-dialog-title">Upload document</h2>
+          <button class="m-icon-btn" type="button" data-dialog-close aria-label="Close">×</button>
+        </header>
+        <div class="m-dialog-body m-form">
+          <div class="m-field">
+            <span class="m-label" id="doc-file-label">File</span>
+            <label class="m-drop" id="doc-drop">
+              <input
+                class="sr-only"
+                id="doc-file"
+                type="file"
+                accept="{document_types}"
+                aria-labelledby="doc-file-label"
+              />
+              <span class="m-drop-main" id="doc-drop-main">Choose a file</span>
+              <span class="m-drop-hint" id="doc-drop-hint"
+                >or drag it here. PDF, Word, text, CSV or image, up to 25 MB.</span
+              >
+            </label>
+            <p class="m-field-error" id="doc-file-error" role="alert" hidden></p>
+          </div>
+          <div class="m-field">
+            <label class="m-label" for="doc-title">Title</label>
+            <input class="m-input" id="doc-title" type="text" placeholder="Resume 2026" />
+          </div>
+          <div class="m-grid-2">
+            <div class="m-field">
+              <label class="m-label" for="doc-category">Category <span class="m-optional">optional</span></label>
+              <input class="m-input" id="doc-category" type="text" placeholder="Resume" />
+            </div>
+            <div class="m-field">
+              <label class="m-label" for="doc-date">Date</label>
+              <input class="m-input" id="doc-date" type="date" required />
+            </div>
+          </div>
+          <div class="m-field">
+            <label class="m-label" for="doc-description">Description <span class="m-optional">optional</span></label>
+            <input class="m-input" id="doc-description" type="text" />
+          </div>
+        </div>
+        <footer class="m-dialog-foot">
+          <p class="m-form-error" id="document-error" role="alert" hidden></p>
+          <button class="m-btn" type="button" data-dialog-close>Cancel</button>
+          <button class="m-btn m-btn-primary" id="doc-submit-btn" type="submit">Upload</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog
+      class="m-dialog m-dialog-confirm"
+      id="confirm-dialog"
+      role="alertdialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-message"
+    >
+      <div class="m-confirm">
+        <h2 class="m-dialog-title" id="confirm-title"></h2>
+        <p class="m-confirm-message" id="confirm-message"></p>
+        <p class="m-form-error" id="confirm-error" role="alert" hidden></p>
+        <div class="m-button-row m-button-row-end">
+          <button class="m-btn" id="confirm-cancel-btn" type="button">Cancel</button>
+          <button class="m-btn m-btn-primary" id="confirm-ok-btn" type="button">OK</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="m-toasts" id="toasts" role="status" aria-live="polite"></div>"""
