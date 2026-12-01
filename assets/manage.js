@@ -268,7 +268,7 @@
       var meta = document.createElement('p');
       meta.className = 'meta';
       meta.textContent = 'No. ' + String(art.number).padStart(2, '0') + ' · ' + art.section + ' · ' + art.date + ' · ' + art.wordCount + ' words';
-      var title = document.createElement('h4');
+      var title = document.createElement('h3');
       title.textContent = art.title;
       info.appendChild(meta);
       info.appendChild(title);
@@ -353,7 +353,7 @@
       var meta = document.createElement('p');
       meta.className = 'meta';
       meta.textContent = (doc.category ? doc.category + ' · ' : '') + doc.date + ' · ' + doc.originalName + ' (' + formatBytes(doc.sizeBytes) + ')';
-      var title = document.createElement('h4');
+      var title = document.createElement('h3');
       title.textContent = doc.title;
       info.appendChild(meta);
       info.appendChild(title);

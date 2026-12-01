@@ -5,6 +5,9 @@ Writes index.html, story/index.html, manage/index.html, and one page per story
 at stories/<slug>/index.html.
 Counts, word totals, story numbers, and dates come from content/stories.json as
 a static baseline; live updates are synced from portfolio.mrodhansen.com.
+
+assets/portfolio.js redraws these pages from the portfolio server, so every
+piece of markup here has a twin there. Change both together.
 """
 
 import html
@@ -21,6 +24,56 @@ PORTFOLIO_SLUG = "hailey-danner"
 AUTHOR_PAGE = "https://www.arbiteronline.com/author/hailey-danner/"
 AUTHOR = "Hailey Danner"
 SECTIONS = ("News", "Culture")
+
+# The profile as the portfolio server currently holds it, so the page does not
+# change under the reader when the live copy arrives.
+ROLE = "News Reporter"
+PUBLICATION = "The Arbiter, Boise State University"
+HEADLINE = (
+    "News reporter for The Arbiter, Boise State University's independent student "
+    "newspaper, covering campus policy, student life and Boise."
+)
+AUTHOR_LINK_LABEL = "Author page on The Arbiter"
+FOOTER_NOTE = "Stories first published by The Arbiter. Photos belong to the photographers credited."
+BIO = (
+    (
+        "Hailey Danner is a news reporter for The Arbiter, Boise State University's "
+        "independent student newspaper."
+    ),
+    (
+        "Her reporting covers university governance, artificial intelligence policy and "
+        "campus life, including Boise State's syllabus AI guidelines, the two-year merger "
+        "of the College of Education and School of Public Service, in-state enrollment shifts "
+        "and AI safety protests at the Idaho Capitol."
+    ),
+    (
+        "She also writes about student wellness and the Boise community, from campus mental "
+        "health and safety initiatives to downtown 8th Street construction and campus dining."
+    ),
+)
+FACTS = (
+    ("Role", "News Reporter", ""),
+    (
+        "Publication",
+        "The Arbiter, Boise State University",
+        "https://www.arbiteronline.com/",
+    ),
+    ("Coverage", "Boise State, Boise, Idaho", ""),
+    ("Topics", "Campus policy, AI & education, student wellness, Boise community", ""),
+)
+
+# How many closing lines the home page shows under "The last word".
+VOICE_COUNT = 6
+QUOTE_MARKS = ("“", '"')
+
+# The footer explains the site's colours with the paragraph they came from.
+COLOR_KEY_SLUG = "8th-street-reaches-its-full-potential-after-months-of-construction"
+COLOR_KEY_QUOTE = (
+    "Because the new street is entirely flat with no raised curbs, the colors act as a "
+    "visual map. The dark charcoal tones outline the outdoor dining patios, the gray marks "
+    "the walking paths and warm tan bands designate the bike lanes."
+)
+
 FIELDS = {
     "section",
     "date",
@@ -49,30 +102,58 @@ AP_MONTHS = (
 )
 FAVICON = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
-    "%3Crect width='32' height='32' fill='%2318181b'/%3E%3Ctext x='16' y='21' font-family='sans-serif' "
-    "font-size='13' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EHD%3C/text%3E%3C/svg%3E"
+    "%3Crect width='32' height='32' fill='%23232427'/%3E%3Ctext x='16' y='21' font-family='sans-serif' "
+    "font-size='13' font-weight='700' fill='%23cda57a' text-anchor='middle'%3EHD%3C/text%3E%3C/svg%3E"
 )
 FONTS = (
-    "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700"
-    "&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap"
+    "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800"
+    "&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap"
 )
+
+# Photo widths asked of the image service. assets/portfolio.js asks for the same
+# ones, so the live copy reuses the photos the static page already loaded.
+LEAD_PHOTO_WIDTH = 1200
+ROW_PHOTO_WIDTH = 800
+STORY_PHOTO_WIDTH = 1600
 
 
 def e(text):
     return html.escape(text, quote=True)
 
 
-def ap_date(iso):
+def arrow(kind=""):
+    """An arrow icon. kind is "", "left", "down" or "out" (leaves the site)."""
+    classes = f"arrow arrow-{kind}" if kind else "arrow"
+    return f'<span class="{classes}" aria-hidden="true"></span>'
+
+
+def ap_month_day(iso):
     day = date.fromisoformat(iso)
-    return f"{AP_MONTHS[day.month - 1]} {day.day}, {day.year}"
+    return f"{AP_MONTHS[day.month - 1]} {day.day}"
+
+
+def ap_date(iso):
+    return f"{ap_month_day(iso)}, {date.fromisoformat(iso).year}"
+
+
+def plain_text(paragraph):
+    return html.unescape(re.sub(r"<[^>]+>", "", paragraph)).strip()
 
 
 def count_words(paragraphs):
     return sum(len(re.sub(r"<[^>]+>", "", p).split()) for p in paragraphs)
 
 
+def has_quote(paragraph):
+    return any(mark in plain_text(paragraph) for mark in QUOTE_MARKS)
+
+
+def opens_on_quote(paragraph):
+    return plain_text(paragraph).startswith(QUOTE_MARKS)
+
+
 def image_url(path, width):
-    if path.startswith("http://") or path.startswith("https://"):
+    if path.startswith(("http://", "https://")):
         return path
     return f"https://i0.wp.com/www.arbiteronline.com/wp-content/uploads/{path}?w={width}&ssl=1"
 
@@ -121,6 +202,23 @@ def load_stories():
     return stories
 
 
+def color_key_story(stories):
+    """Return the story the footer quotes, or stop if the quote is no longer in it."""
+    for story in stories:
+        if story["slug"] != COLOR_KEY_SLUG:
+            continue
+        if not any(COLOR_KEY_QUOTE in plain_text(p) for p in story["paragraphs"]):
+            raise SystemExit(
+                f"The footer quotes {COLOR_KEY_SLUG}, but COLOR_KEY_QUOTE is not in that "
+                "story word for word. Update COLOR_KEY_QUOTE in build.py to match the story."
+            )
+        return story
+    raise SystemExit(
+        f"The footer quotes {COLOR_KEY_SLUG}, which is missing from content/stories.json. "
+        "Put the story back, or change the colour key in footer_block."
+    )
+
+
 def head(title, description, prefix, extra):
     return f'''<!doctype html>
 <html lang="en">
@@ -129,7 +227,7 @@ def head(title, description, prefix, extra):
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{e(title)}</title>
     <meta name="description" content="{e(description)}" />
-    <meta name="theme-color" content="#fafaf8" />
+    <meta name="theme-color" content="#232427" />
     <meta name="portfolio-api" content="{e(API_URL)}" />
     <meta name="portfolio-slug" content="{e(PORTFOLIO_SLUG)}" />
 {extra}
@@ -142,9 +240,9 @@ def head(title, description, prefix, extra):
   </head>'''
 
 
-def header_bar(prefix, total, on_story_page, on_manage_page=False):
-    work_current = ' aria-current="true"' if on_story_page else ""
-    manage_current = ' aria-current="true"' if on_manage_page else ""
+def header_bar(prefix, total, current=""):
+    work_current = ' aria-current="true"' if current == "work" else ""
+    manage_current = ' aria-current="true"' if current == "manage" else ""
     return f'''    <header class="site-header">
       <div class="site-header-inner">
         <a class="mark" href="{prefix}#top">{AUTHOR}</a>
@@ -152,65 +250,135 @@ def header_bar(prefix, total, on_story_page, on_manage_page=False):
           <a href="{prefix}#work"{work_current}>Articles <span class="n" id="nav-work-count">{total}</span></a>
           <a href="{prefix}#documents" id="nav-documents" hidden>Documents <span class="n" id="nav-documents-count">0</span></a>
           <a href="{prefix}#about">About</a>
-          <a class="out" href="{AUTHOR_PAGE}" target="_blank" rel="noopener">Arbiter ↗</a>
-          <a href="{prefix}manage/"{manage_current}>Manage</a>
+          <a class="out" href="{AUTHOR_PAGE}" target="_blank" rel="noopener">Arbiter {arrow("out")}</a>
+          <a class="nav-manage" href="{prefix}manage/"{manage_current}>Manage</a>
         </nav>
       </div>
     </header>'''
 
 
-def footer_block(prefix, note):
-    return f'''      <footer class="foot">
-        <p id="footer-copy">© 2026 {AUTHOR}</p>
-        <p id="footer-note">{e(note)}</p>
-        <p><a href="{prefix}manage/">Manage</a></p>
-      </footer>'''
+def footer_block(prefix, note, key_story):
+    return f'''    <footer class="band band-charcoal foot">
+      <div class="wrap foot-grid">
+        <div>
+          <p class="label">Color key</p>
+          <ul class="swatches">
+            <li class="swatch-charcoal"><b>Charcoal</b>The quotes</li>
+            <li class="swatch-gray"><b>Gray</b>The articles</li>
+            <li class="swatch-tan"><b>Tan</b>The quick facts</li>
+          </ul>
+          <blockquote class="key-quote">
+            <p>“{e(COLOR_KEY_QUOTE)}”</p>
+          </blockquote>
+          <p class="key-from">
+            From <a href="{prefix}stories/{key_story["slug"]}/">the {key_story["when"]} story on 8th Street</a>.
+            This site borrows the street’s colors.
+          </p>
+        </div>
+        <div class="foot-meta">
+          <p id="footer-copy">© {date.today().year} {AUTHOR}</p>
+          <p id="footer-note">{e(note)}</p>
+          <p><a href="{prefix}manage/">Manage</a></p>
+        </div>
+      </div>
+    </footer>'''
 
 
 def co_reporters(story):
     others = [name for name in story["authors"] if name != AUTHOR]
     if not others:
         return ""
-    return f'\n              <p class="with">Co-reported with {e(join_names(others))}</p>'
+    return (
+        f'\n              <p class="with">Co-reported with {e(join_names(others))}</p>'
+    )
 
 
 def story_row(story, is_lead):
     loading = "" if is_lead else '\n                  loading="lazy"'
-    width = 1200 if is_lead else 800
+    width = LEAD_PHOTO_WIDTH if is_lead else ROW_PHOTO_WIDTH
     credit_html = (
-        f'\n                <figcaption class="credit">{e(story["credit"])}</figcaption>'
+        f'\n              <figcaption class="credit">{e(story["credit"])}</figcaption>'
         if story["credit"]
         else ""
     )
-    return f'''          <li class="story" id="s{story["nn"]}" data-section="{story["section"].lower()}">
-            <figure class="story-media">
-              <div class="story-img">
-                <img
-                  src="{e(image_url(story["image"], width))}"
-                  alt="{e(story["image_alt"])}"{loading}
-                  onerror="this.parentNode.classList.add('broken')"
-                />
-              </div>{credit_html}
-            </figure>
-            <div class="story-body">
+    return f'''            <li class="story" id="s{story["nn"]}" data-section="{story["section"].lower()}">
+              <p class="story-no"><span class="sr-only">Story </span>{story["nn"]}</p>
+              <figure class="story-media">
+                <div class="story-img">
+                  <img
+                    src="{e(image_url(story["image"], width))}"
+                    alt="{e(story["image_alt"])}"{loading}
+                    onerror="this.parentNode.classList.add('broken')"
+                  />
+                </div>{credit_html}
+              </figure>
               <p class="meta">
                 <span class="sec">{story["section"]}</span>
                 <time datetime="{story["date"]}">{story["when"]}</time>
                 <span class="words">{story["words"]} words</span>
               </p>
-              <h3><a href="stories/{story["slug"]}/">{e(story["title"])}</a></h3>
-              <p class="dek">{e(story["dek"])}</p>{co_reporters(story)}
-            </div>
-          </li>'''
+              <div class="story-body">
+                <h3><a href="stories/{story["slug"]}/">{e(story["title"])}</a></h3>
+                <p class="dek">{e(story["dek"])}</p>{co_reporters(story)}
+              </div>
+            </li>'''
 
 
-def index_page(stories):
+def closing_lines(stories):
+    """The newest stories that end on a quotation."""
+    return [s for s in stories if has_quote(s["paragraphs"][-1])][:VOICE_COUNT]
+
+
+def voice_item(story):
+    return f"""            <li class="voice">
+              <blockquote>
+                <p>{story["paragraphs"][-1]}</p>
+              </blockquote>
+              <p class="voice-from label">
+                <a href="stories/{story["slug"]}/">{e(story["title"])} {arrow()}</a>
+              </p>
+            </li>"""
+
+
+def stat(label, value):
+    return f'          <div class="stat"><dt class="label">{e(label)}</dt><dd>{e(value)}</dd></div>'
+
+
+def stats_block(stories):
     total = len(stories)
     total_words = sum(s["words"] for s in stories)
-    words_label = f"{total_words / 1000:.1f}k" if total_words >= 1000 else str(total_words)
-    rows = "\n\n".join(story_row(story, i == 0) for i, story in enumerate(stories))
+    first, latest = stories[-1], stories[0]
+    return "\n".join(
+        (
+            stat(
+                "Published article" if total == 1 else "Published articles", str(total)
+            ),
+            stat("Words published", f"{total_words:,}"),
+            stat(f"First byline, {first['date'][:4]}", ap_month_day(first["date"])),
+            stat(f"Latest byline, {latest['date'][:4]}", ap_month_day(latest["date"])),
+        )
+    )
+
+
+def fact_row(label, value, url):
+    shown = (
+        f'<a href="{e(url)}" target="_blank" rel="noopener">{e(value)}</a>'
+        if url
+        else e(value)
+    )
+    return f"              <div><dt>{e(label)}</dt><dd>{shown}</dd></div>"
+
+
+def index_page(stories, key_story):
+    total = len(stories)
+    rows = "\n".join(story_row(story, i == 0) for i, story in enumerate(stories))
+    voices = closing_lines(stories)
+    voice_items = "\n".join(voice_item(story) for story in voices)
+    voices_hidden = "" if voices else " hidden"
+    bio = "\n".join(f"              <p>{e(paragraph)}</p>" for paragraph in BIO)
+    facts = "\n".join(fact_row(*fact) for fact in FACTS)
     meta = f'''    <meta property="og:type" content="profile" />
-    <meta property="og:title" content="{AUTHOR} · News Reporter" />
+    <meta property="og:title" content="{AUTHOR} · {ROLE}" />
     <meta property="og:description" content="Reporting on Boise State University and downtown Boise for The Arbiter." />
     <meta property="og:image" content="{SITE_URL}assets/hailey-danner.jpg" />
     <meta name="twitter:card" content="summary" />'''
@@ -218,106 +386,96 @@ def index_page(stories):
         f"Portfolio of {AUTHOR}, news reporter for The Arbiter, "
         "Boise State University's independent student newspaper."
     )
-    return f'''{head(f"{AUTHOR} · News Reporter", description, "", meta)}
+    return f'''{head(f"{AUTHOR} · {ROLE}", description, "", meta)}
   <body>
     <a class="skip" href="#work">Skip to articles</a>
-{header_bar("", total, False)}
+{header_bar("", total)}
 
-    <main class="main" data-portfolio-page="home">
-      <header class="hero section" id="top">
-        <p class="label muted" id="hero-label">Portfolio · News Reporter</p>
-        <h1 id="hero-name">{AUTHOR}</h1>
-        <p class="lede" id="hero-lede">
-          News reporter for The Arbiter, Boise State University's independent student
-          newspaper, covering campus policy, student life and Boise.
-        </p>
-        <div class="actions">
-          <a class="btn btn-solid" href="#work">Read articles</a>
-          <a class="btn" id="hero-author-link" href="{AUTHOR_PAGE}" target="_blank" rel="noopener"
-            >Author page on The Arbiter <span aria-hidden="true">↗</span></a
-          >
+    <main data-portfolio-page="home">
+      <header class="band hero" id="top">
+        <div class="wrap">
+          <p class="label" id="hero-label">{e(ROLE)} · {e(PUBLICATION)}</p>
+          <h1 id="hero-name">{AUTHOR}</h1>
+          <div class="hero-grid">
+            <p class="lede" id="hero-lede">{e(HEADLINE)}</p>
+            <nav class="sign" aria-label="Where to go">
+              <a href="#work"><span>Published articles</span>{arrow("down")}</a>
+              <a href="#last-word" id="sign-last-word"{voices_hidden}><span>The last word</span>{arrow("down")}</a>
+              <a href="#documents" id="sign-documents" hidden><span>Documents</span>{arrow("down")}</a>
+              <a href="#about"><span>About</span>{arrow("down")}</a>
+              <a id="hero-author-link" href="{AUTHOR_PAGE}" target="_blank" rel="noopener"><span id="hero-author-label">{e(AUTHOR_LINK_LABEL)}</span>{arrow("out")}</a>
+            </nav>
+          </div>
         </div>
-        <dl class="stats" id="hero-stats">
-          <div class="stat"><dt>Published articles</dt><dd>{total}</dd></div>
-          <div class="stat"><dt>Words published</dt><dd>{words_label}</dd></div>
-        </dl>
       </header>
 
-      <section class="section" id="work" aria-labelledby="work-title">
-        <div class="section-head">
-          <h2 id="work-title">
-            <span class="label">Published articles</span>
-            <span class="label muted" id="work-publication">The Arbiter, 2026</span>
-          </h2>
-          <div class="filters" role="group" aria-label="Filter stories by section" hidden></div>
-        </div>
-        <p class="sr-only" aria-live="polite" id="filter-status"></p>
+      <div class="band band-tan">
+        <dl class="wrap stats" id="hero-stats">
+{stats_block(stories)}
+        </dl>
+      </div>
 
-        <ol class="stories" reversed>
+      <section class="band band-concrete section" id="work" aria-labelledby="work-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="work-title">Published articles</h2>
+            <div class="section-head-side">
+              <p class="label" id="work-publication">{e(PUBLICATION)}</p>
+              <div class="filters" role="group" aria-label="Filter stories by section" hidden></div>
+            </div>
+          </div>
+          <p class="sr-only" aria-live="polite" id="filter-status"></p>
+
+          <ol class="stories" reversed>
 {rows}
-        </ol>
+          </ol>
+        </div>
       </section>
 
-      <section class="section" id="documents" aria-labelledby="documents-title" hidden>
-        <div class="section-head">
-          <h2 id="documents-title">
-            <span class="label">Documents</span>
-            <span class="label muted" id="documents-count-label"></span>
-          </h2>
+      <section class="band band-charcoal section" id="last-word" aria-labelledby="last-word-title"{voices_hidden}>
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="last-word-title">The last word</h2>
+            <p class="label">How the latest stories end</p>
+          </div>
+          <ul class="voices" id="voices">
+{voice_items}
+          </ul>
         </div>
-        <ul class="documents-list" id="documents-list"></ul>
       </section>
 
-      <section class="section" id="about" aria-labelledby="about-title">
-        <div class="section-head">
-          <h2 id="about-title"><span class="label">About</span></h2>
+      <section class="band band-tan section" id="documents" aria-labelledby="documents-title" hidden>
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="documents-title">Documents</h2>
+            <p class="label" id="documents-count-label"></p>
+          </div>
+          <ul class="documents-list" id="documents-list"></ul>
         </div>
-        <div class="about">
-          <figure class="portrait">
-            <img id="about-portrait" src="assets/hailey-danner.jpg" alt="Portrait of {AUTHOR}" width="800" height="800" />
-            <figcaption class="label muted" id="about-portrait-caption">{AUTHOR}</figcaption>
-          </figure>
-          <div>
+      </section>
+
+      <section class="band section" id="about" aria-labelledby="about-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="about-title">About</h2>
+          </div>
+          <div class="about">
+            <figure class="portrait">
+              <img id="about-portrait" src="assets/hailey-danner.jpg" alt="Portrait of {AUTHOR}" width="800" height="800" loading="lazy" />
+              <figcaption class="label" id="about-portrait-caption">{AUTHOR}</figcaption>
+            </figure>
             <div class="bio" id="about-bio">
-              <p>
-                Hailey Danner is a news reporter for The Arbiter, Boise State University's
-                independent student newspaper.
-              </p>
-              <p>
-                Her reporting covers university governance, artificial intelligence policy and
-                campus life, including Boise State's syllabus AI guidelines, the two-year merger
-                of the College of Education and School of Public Service, in-state enrollment shifts
-                and AI safety protests at the Idaho Capitol.
-              </p>
-              <p>
-                She also writes about student wellness and the Boise community, from campus mental
-                health and safety initiatives to downtown 8th Street construction and campus dining.
-              </p>
+{bio}
             </div>
             <dl class="facts" id="about-facts">
-              <div><dt>Role</dt><dd>News Reporter</dd></div>
-              <div>
-                <dt>Publication</dt>
-                <dd>
-                  <a href="https://www.arbiteronline.com/" target="_blank" rel="noopener"
-                    >The Arbiter</a
-                  >, Boise State University
-                </dd>
-              </div>
-              <div><dt>Coverage</dt><dd>Boise State, Boise, Idaho</dd></div>
-              <div>
-                <dt>Topics</dt>
-                <dd>Campus policy, AI &amp; education, student wellness, Boise community</dd>
-              </div>
-              <div><dt>First byline</dt><dd>{stories[-1]["when"]}</dd></div>
-              <div><dt>Latest byline</dt><dd>{stories[0]["when"]}</dd></div>
+{facts}
             </dl>
           </div>
         </div>
       </section>
-
-{footer_block("", "Stories first published by The Arbiter. Photos belong to the photographers credited.")}
     </main>
+
+{footer_block("", FOOTER_NOTE, key_story)}
     <script src="assets/site.js"></script>
     <script src="assets/portfolio.js"></script>
   </body>
@@ -327,18 +485,35 @@ def index_page(stories):
 
 def pager_link(story, direction):
     if story is None:
-        return "        <span></span>"
-    arrow_before = '<span aria-hidden="true">←</span> ' if direction == "Newer" else ""
-    arrow_after = ' <span aria-hidden="true">→</span>' if direction == "Older" else ""
-    return f'''        <a class="{direction.lower()}" href="../{story["slug"]}/">
-          <span class="label muted">{arrow_before}{direction} · No. {story["nn"]}{arrow_after}</span>
-          <span class="t">{e(story["title"])}</span>
-        </a>'''
+        return "          <span></span>"
+    label = (
+        f"{arrow('left')} Newer · No. {story['nn']}"
+        if direction == "newer"
+        else f"Older · No. {story['nn']} {arrow()}"
+    )
+    return f'''          <a class="{direction}" href="../{story["slug"]}/">
+            <span class="label">{label}</span>
+            <span class="t">{e(story["title"])}</span>
+          </a>'''
 
 
-def story_page(story, newer, older, total):
-    paragraphs = "\n".join(f"          <p>{p}</p>" for p in story["paragraphs"])
+def story_paragraphs(story):
+    last = len(story["paragraphs"]) - 1
+    lines = []
+    for i, paragraph in enumerate(story["paragraphs"]):
+        if i == last and has_quote(paragraph):
+            attr = ' class="kicker"'
+        elif opens_on_quote(paragraph):
+            attr = ' class="says"'
+        else:
+            attr = ""
+        lines.append(f"              <p{attr}>{paragraph}</p>")
+    return "\n".join(lines)
+
+
+def story_page(story, newer, older, total, key_story):
     credit_hidden = " hidden" if not story["credit"] else ""
+    pager_hidden = " hidden" if newer is None and older is None else ""
     footer_note = (
         f"First published by The Arbiter. {story['credit']}."
         if story["credit"]
@@ -347,139 +522,175 @@ def story_page(story, newer, older, total):
     meta = f'''    <meta property="og:type" content="article" />
     <meta property="og:title" content="{e(story["title"])}" />
     <meta property="og:description" content="{e(story["dek"])}" />
-    <meta property="og:image" content="{e(image_url(story["image"], 1200))}" />
+    <meta property="og:image" content="{e(image_url(story["image"], LEAD_PHOTO_WIDTH))}" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="{e(story["url"])}" />'''
     return f'''{head(f"{story['title']} · {AUTHOR}", story["dek"], "../../", meta)}
   <body>
     <a class="skip" href="#story">Skip to the story</a>
-{header_bar("../../", total, True)}
+{header_bar("../../", total, "work")}
 
-    <main class="main main-story" id="story" data-portfolio-page="static-story" data-article-slug="{e(story["slug"])}">
-      <div class="topbar">
-        <a class="back" href="../../#work"><span aria-hidden="true">←</span> All articles</a>
-        <a class="source-bar" id="story-source-bar" href="{e(story["url"])}" target="_blank" rel="noopener">
-          <span class="src-label" id="story-source-label">First published in The Arbiter · {story["when"]}</span>
-          <span class="src-go" id="story-source-go">Read on The Arbiter <span aria-hidden="true">↗</span></span>
-        </a>
+    <main id="story" data-portfolio-page="static-story" data-article-slug="{e(story["slug"])}">
+      <div class="band">
+        <div class="wrap topbar">
+          <a class="back" href="../../#work">{arrow("left")} All articles</a>
+          <p class="label" id="story-no">No. {story["nn"]} of {total}</p>
+        </div>
       </div>
 
-      <article>
-        <header class="story-head">
-          <p class="meta">
-            <span class="no" id="story-no">No. {story["nn"]}</span>
-            <span class="sec" id="story-sec">{story["section"]}</span>
-            <time id="story-date" datetime="{story["date"]}">{story["when"]}</time>
-            <span class="words" id="story-words">{story["words"]} words</span>
-          </p>
-          <h1 id="story-title">{e(story["title"])}</h1>
-          <p class="dek" id="story-dek">{e(story["dek"])}</p>
-          <p class="byline" id="story-byline">By <strong>{e(join_names(story["authors"]))}</strong> · The Arbiter</p>
+      <article id="story-article">
+        <header class="band story-head">
+          <div class="wrap">
+            <h1 id="story-title">{e(story["title"])}</h1>
+            <p class="dek" id="story-dek">{e(story["dek"])}</p>
+            <p class="byline" id="story-byline">By <strong>{e(join_names(story["authors"]))}</strong> · The Arbiter</p>
+          </div>
         </header>
 
-        <figure class="photo-figure" id="story-photo-figure">
-          <div class="photo" id="story-photo-wrap">
-            <img
-              id="story-photo"
-              src="{e(image_url(story["image"], 1600))}"
-              alt="{e(story["image_alt"])}"
-              onerror="this.parentNode.classList.add('broken')"
-            />
-          </div>
-          <figcaption class="credit" id="story-credit"{credit_hidden}>{e(story["credit"])}</figcaption>
-        </figure>
+        <a class="band band-tan source-bar" id="story-source-bar" href="{e(story["url"])}" target="_blank" rel="noopener">
+          <span class="wrap">
+            <span class="src-label" id="story-source-label">First published in The Arbiter · {story["when"]}</span>
+            <span class="src-go" id="story-source-go">Read on The Arbiter {arrow("out")}</span>
+          </span>
+        </a>
 
-        <div class="story-text" id="story-text">
-{paragraphs}
+        <div class="band">
+          <div class="wrap story-layout">
+            <aside class="story-rail" aria-label="About this story">
+              <dl class="story-facts">
+                <div><dt>Section</dt><dd id="story-sec">{story["section"]}</dd></div>
+                <div><dt>Published</dt><dd><time id="story-date" datetime="{story["date"]}">{story["when"]}</time></dd></div>
+                <div><dt>Length</dt><dd id="story-words">{story["words"]} words</dd></div>
+              </dl>
+            </aside>
+            <div class="story-column">
+              <figure class="photo-figure" id="story-photo-figure">
+                <div class="photo" id="story-photo-wrap">
+                  <img
+                    id="story-photo"
+                    src="{e(image_url(story["image"], STORY_PHOTO_WIDTH))}"
+                    alt="{e(story["image_alt"])}"
+                    onerror="this.parentNode.classList.add('broken')"
+                  />
+                </div>
+                <figcaption class="credit" id="story-credit"{credit_hidden}>{e(story["credit"])}</figcaption>
+              </figure>
+
+              <div class="story-text" id="story-text">
+{story_paragraphs(story)}
+              </div>
+              <div class="story-attachment" id="story-attachment" hidden></div>
+            </div>
+          </div>
         </div>
-        <div class="story-attachment" id="story-attachment" hidden></div>
       </article>
 
-      <nav class="pager" aria-label="More stories">
-{pager_link(newer, "Newer")}
-{pager_link(older, "Older")}
+      <nav class="band band-concrete" id="story-pager" aria-label="More stories"{pager_hidden}>
+        <div class="wrap pager">
+{pager_link(newer, "newer")}
+{pager_link(older, "older")}
+        </div>
       </nav>
-
-{footer_block("../../", footer_note)}
     </main>
+
+{footer_block("../../", footer_note, key_story)}
     <script src="../../assets/portfolio.js"></script>
   </body>
 </html>
 '''
 
 
-def dynamic_story_page(total):
+def dynamic_story_page(total, key_story):
     description = f"Story reader for {AUTHOR}."
-    return f'''{head(f"Story · {AUTHOR}", description, "../", "")}
+    return f"""{head(f"Story · {AUTHOR}", description, "../", "")}
   <body>
     <a class="skip" href="#story">Skip to the story</a>
-{header_bar("../", total, True)}
+{header_bar("../", total, "work")}
 
-    <main class="main main-story" id="story" data-portfolio-page="story">
-      <div class="topbar">
-        <a class="back" href="../#work"><span aria-hidden="true">←</span> All articles</a>
-        <a class="source-bar" id="story-source-bar" href="#" target="_blank" rel="noopener" hidden>
-          <span class="src-label" id="story-source-label"></span>
-          <span class="src-go" id="story-source-go">Read original <span aria-hidden="true">↗</span></span>
-        </a>
+    <main id="story" data-portfolio-page="story">
+      <div class="band">
+        <div class="wrap topbar">
+          <a class="back" href="../#work">{arrow("left")} All articles</a>
+          <p class="label" id="story-no"></p>
+        </div>
+        <div class="wrap story-status">
+          <p class="status-banner" id="story-status">Loading story…</p>
+        </div>
       </div>
 
-      <p class="status-banner" id="story-status">Loading story…</p>
-
       <article id="story-article" hidden>
-        <header class="story-head">
-          <p class="meta">
-            <span class="no" id="story-no"></span>
-            <span class="sec" id="story-sec"></span>
-            <time id="story-date"></time>
-            <span class="words" id="story-words"></span>
-          </p>
-          <h1 id="story-title"></h1>
-          <p class="dek" id="story-dek"></p>
-          <p class="byline" id="story-byline"></p>
+        <header class="band story-head">
+          <div class="wrap">
+            <h1 id="story-title"></h1>
+            <p class="dek" id="story-dek"></p>
+            <p class="byline" id="story-byline"></p>
+          </div>
         </header>
 
-        <figure class="photo-figure" id="story-photo-figure" hidden>
-          <div class="photo" id="story-photo-wrap">
-            <img
-              id="story-photo"
-              src=""
-              alt=""
-              onerror="this.parentNode.classList.add('broken')"
-            />
-          </div>
-          <figcaption class="credit" id="story-credit"></figcaption>
-        </figure>
+        <a class="band band-tan source-bar" id="story-source-bar" href="#" target="_blank" rel="noopener" hidden>
+          <span class="wrap">
+            <span class="src-label" id="story-source-label"></span>
+            <span class="src-go" id="story-source-go">Read original {arrow("out")}</span>
+          </span>
+        </a>
 
-        <div class="story-text" id="story-text"></div>
-        <div class="story-attachment" id="story-attachment" hidden></div>
+        <div class="band">
+          <div class="wrap story-layout">
+            <aside class="story-rail" aria-label="About this story">
+              <dl class="story-facts">
+                <div><dt>Section</dt><dd id="story-sec"></dd></div>
+                <div><dt>Published</dt><dd><time id="story-date"></time></dd></div>
+                <div><dt>Length</dt><dd id="story-words"></dd></div>
+              </dl>
+            </aside>
+            <div class="story-column">
+              <figure class="photo-figure" id="story-photo-figure" hidden>
+                <div class="photo" id="story-photo-wrap">
+                  <img
+                    id="story-photo"
+                    src=""
+                    alt=""
+                    onerror="this.parentNode.classList.add('broken')"
+                  />
+                </div>
+                <figcaption class="credit" id="story-credit"></figcaption>
+              </figure>
+
+              <div class="story-text" id="story-text"></div>
+              <div class="story-attachment" id="story-attachment" hidden></div>
+            </div>
+          </div>
+        </div>
       </article>
 
-      <nav class="pager" id="story-pager" aria-label="More stories" hidden></nav>
-
-{footer_block("../", "Stories and documents served from the portfolio server.")}
+      <nav class="band band-concrete" id="story-pager" aria-label="More stories" hidden>
+        <div class="wrap pager"></div>
+      </nav>
     </main>
+
+{footer_block("../", "Stories and documents served from the portfolio server.", key_story)}
     <script src="../assets/portfolio.js"></script>
   </body>
 </html>
-'''
+"""
 
 
-def manage_page(total):
+def manage_page(total, key_story):
     description = f"Owner management portal for {AUTHOR}."
-    return f'''{head(f"Manage · {AUTHOR}", description, "../", "")}
+    return f"""{head(f"Manage · {AUTHOR}", description, "../", "")}
   <body>
     <a class="skip" href="#manage">Skip to content</a>
-{header_bar("../", total, False, on_manage_page=True)}
+{header_bar("../", total, "manage")}
 
-    <main class="main manage-main" id="manage">
+    <main class="band manage-main" id="manage">
+      <div class="wrap wrap-form">
       <div id="checking-view">
-        <p class="label muted">Portfolio management</p>
+        <p class="label">Portfolio management</p>
         <p class="status-banner">Checking session…</p>
       </div>
 
       <section id="login-view" hidden>
-        <p class="label muted">Owner access</p>
+        <p class="label">Owner access</p>
         <h1 class="manage-title">Sign in</h1>
         <p class="lede">Sign in with your portfolio account to edit info and publish articles or documents.</p>
         <div class="login-card">
@@ -504,16 +715,16 @@ def manage_page(total):
       <section id="manage-view" hidden>
         <div class="manage-bar">
           <div>
-            <p class="label muted">Portfolio management</p>
+            <h1 class="label">Portfolio management</h1>
             <p class="manage-user" id="signed-in-user"></p>
           </div>
           <div class="manage-bar-actions">
-            <a class="btn" href="../">View portfolio ↗</a>
+            <a class="btn" href="../">View portfolio {arrow("out")}</a>
             <button class="btn" id="logout-btn" type="button">Sign out</button>
           </div>
         </div>
 
-        <div class="manage-tabs" role="tablist" aria-label="Management sections">
+        <div class="manage-tabs" role="group" aria-label="Management sections">
           <button type="button" data-manage-tab="articles" aria-pressed="true">Articles</button>
           <button type="button" data-manage-tab="documents" aria-pressed="false">Documents</button>
           <button type="button" data-manage-tab="profile" aria-pressed="false">Personal Info</button>
@@ -522,7 +733,7 @@ def manage_page(total):
 
         <div data-manage-panel="articles">
           <div class="manage-card">
-            <h3 id="article-form-heading">New article</h3>
+            <h2 id="article-form-heading">New article</h2>
             <p class="status-banner" id="article-status" hidden></p>
             <form class="manage-form" id="article-form">
               <div class="field">
@@ -610,14 +821,14 @@ def manage_page(total):
           </div>
 
           <div class="manage-card">
-            <h3>Published articles</h3>
+            <h2>Published articles</h2>
             <div class="manage-list" id="manage-articles-list"></div>
           </div>
         </div>
 
         <div data-manage-panel="documents" hidden>
           <div class="manage-card">
-            <h3>Upload document</h3>
+            <h2>Upload document</h2>
             <p class="status-banner" id="doc-status" hidden></p>
             <form class="manage-form" id="document-form">
               <div class="field">
@@ -651,14 +862,14 @@ def manage_page(total):
           </div>
 
           <div class="manage-card">
-            <h3>Uploaded documents</h3>
+            <h2>Uploaded documents</h2>
             <div class="manage-list" id="manage-documents-list"></div>
           </div>
         </div>
 
         <div data-manage-panel="profile" hidden>
           <div class="manage-card">
-            <h3>Personal info</h3>
+            <h2>Personal info</h2>
             <p class="status-banner" id="profile-status" hidden></p>
             <form class="manage-form" id="profile-form">
               <div class="form-grid-2">
@@ -727,7 +938,7 @@ def manage_page(total):
 
         <div data-manage-panel="account" hidden>
           <div class="manage-card">
-            <h3>Change password</h3>
+            <h2>Change password</h2>
             <p class="status-banner" id="password-status" hidden></p>
             <form class="manage-form" id="password-form">
               <div class="field">
@@ -751,18 +962,20 @@ def manage_page(total):
           </div>
         </div>
       </section>
-
-{footer_block("../", "Portfolio management")}
+      </div>
     </main>
+
+{footer_block("../", "Portfolio management", key_story)}
     <script src="../assets/manage.js"></script>
   </body>
 </html>
-'''
+"""
 
 
 def main():
     stories = load_stories()
-    (ROOT / "index.html").write_text(index_page(stories))
+    key_story = color_key_story(stories)
+    (ROOT / "index.html").write_text(index_page(stories, key_story))
 
     out = ROOT / "stories"
     if out.exists():
@@ -773,16 +986,16 @@ def main():
         page_dir = out / story["slug"]
         page_dir.mkdir(parents=True)
         (page_dir / "index.html").write_text(
-            story_page(story, newer, older, len(stories))
+            story_page(story, newer, older, len(stories), key_story)
         )
 
     story_dir = ROOT / "story"
     story_dir.mkdir(parents=True, exist_ok=True)
-    (story_dir / "index.html").write_text(dynamic_story_page(len(stories)))
+    (story_dir / "index.html").write_text(dynamic_story_page(len(stories), key_story))
 
     manage_dir = ROOT / "manage"
     manage_dir.mkdir(parents=True, exist_ok=True)
-    (manage_dir / "index.html").write_text(manage_page(len(stories)))
+    (manage_dir / "index.html").write_text(manage_page(len(stories), key_story))
 
     total_words = sum(s["words"] for s in stories)
     print(

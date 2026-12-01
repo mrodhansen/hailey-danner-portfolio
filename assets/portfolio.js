@@ -1,3 +1,6 @@
+// Redraws the public pages from the portfolio server.
+// build.py writes the same markup into the static pages, so every element
+// built here has a twin there. Change both together.
 (function () {
   'use strict';
 
@@ -5,6 +8,16 @@
     'Jan.', 'Feb.', 'March', 'April', 'May', 'June',
     'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.',
   ];
+
+  // How many closing lines the home page shows under "The last word".
+  var VOICE_COUNT = 6;
+  var QUOTE_MARKS = ['“', '"'];
+
+  // Photo widths asked of the image service. build.py asks for the same ones,
+  // so the photos the static page already loaded are reused here.
+  var LEAD_PHOTO_WIDTH = 1200;
+  var ROW_PHOTO_WIDTH = 800;
+  var STORY_PHOTO_WIDTH = 1600;
 
   function getMeta(name) {
     var el = document.querySelector('meta[name="' + name + '"]');
@@ -15,6 +28,29 @@
   var slug = getMeta('portfolio-slug');
   if (!apiBase || !slug) return;
 
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function setText(id, text) {
+    var el = byId(id);
+    if (el) el.textContent = text;
+  }
+
+  function make(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  // An arrow icon. kind is '', 'left', 'down' or 'out' (leaves the site).
+  function arrow(kind) {
+    var span = make('span', kind ? 'arrow arrow-' + kind : 'arrow');
+    span.setAttribute('aria-hidden', 'true');
+    return span;
+  }
+
   function resolveApiUrl(url) {
     if (!url) return '';
     if (/^https?:\/\//i.test(url)) return url;
@@ -22,15 +58,32 @@
     return apiBase + '/' + url;
   }
 
-  function apDate(iso) {
-    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
-    var parts = iso.split('-');
-    var year = Number(parts[0]);
-    var month = Number(parts[1]);
-    var day = Number(parts[2]);
-    var label = AP_MONTHS[month - 1];
+  // Photos hosted by The Arbiter come through i0.wp.com, which resizes to the
+  // width named in ?w=. Uploaded photos are served as they are.
+  function photoUrl(url, width) {
+    var resolved = resolveApiUrl(url);
+    if (!/^https:\/\/i[0-3]\.wp\.com\//.test(resolved)) return resolved;
+    return resolved.replace(/([?&]w=)\d+/, '$1' + width);
+  }
+
+  function isIsoDate(iso) {
+    return Boolean(iso) && /^\d{4}-\d{2}-\d{2}$/.test(iso);
+  }
+
+  function apMonthDay(iso) {
+    if (!isIsoDate(iso)) return iso || '';
+    var label = AP_MONTHS[Number(iso.slice(5, 7)) - 1];
     if (!label) return iso;
-    return label + ' ' + day + ', ' + year;
+    return label + ' ' + Number(iso.slice(8, 10));
+  }
+
+  function apDate(iso) {
+    if (!isIsoDate(iso)) return iso || '';
+    return apMonthDay(iso) + ', ' + Number(iso.slice(0, 4));
+  }
+
+  function pad2(number) {
+    return String(number).padStart(2, '0');
   }
 
   function formatBytes(bytes) {
@@ -53,6 +106,16 @@
     } catch (err) {
       return false;
     }
+  }
+
+  function hasQuote(text) {
+    return QUOTE_MARKS.some(function (mark) {
+      return text.indexOf(mark) !== -1;
+    });
+  }
+
+  function opensOnQuote(text) {
+    return QUOTE_MARKS.indexOf(text.charAt(0)) !== -1;
   }
 
   function appendSafeNodes(target, sourceNode) {
@@ -97,20 +160,39 @@
     return p;
   }
 
+  // A paragraph that opens on a quote is marked as someone else talking, and
+  // a closing paragraph with a quote in it is set apart as the last word.
+  function renderStoryText(target, paragraphs) {
+    target.textContent = '';
+    paragraphs.forEach(function (rawHtml, index) {
+      var p = renderParagraph(rawHtml);
+      var text = p.textContent.trim();
+      if (index === paragraphs.length - 1 && hasQuote(text)) {
+        p.className = 'kicker';
+      } else if (opensOnQuote(text)) {
+        p.className = 'says';
+      }
+      target.appendChild(p);
+    });
+  }
+
+  function storyPosition(number, total) {
+    return 'No. ' + pad2(number) + ' of ' + total;
+  }
+
   function applyPortfolioChrome(portfolio, totalArticles, totalDocuments) {
     var mark = document.querySelector('.site-header .mark');
     if (mark) mark.textContent = portfolio.name;
 
-    var navWorkCount = document.getElementById('nav-work-count');
+    var navWorkCount = byId('nav-work-count');
     if (navWorkCount && typeof totalArticles === 'number') {
       navWorkCount.textContent = String(totalArticles);
     }
 
-    var navDocsLink = document.getElementById('nav-documents');
-    var navDocsCount = document.getElementById('nav-documents-count');
+    var navDocsLink = byId('nav-documents');
     if (navDocsLink && typeof totalDocuments === 'number') {
       navDocsLink.hidden = totalDocuments === 0;
-      if (navDocsCount) navDocsCount.textContent = String(totalDocuments);
+      setText('nav-documents-count', String(totalDocuments));
     }
 
     var navOut = document.querySelector('.nav a.out');
@@ -123,17 +205,279 @@
       }
     }
 
-    var footCopy = document.getElementById('footer-copy');
-    if (footCopy) {
-      footCopy.textContent = '© ' + new Date().getFullYear() + ' ' + portfolio.name;
+    setText('footer-copy', '© ' + new Date().getFullYear() + ' ' + portfolio.name);
+    if (portfolio.footerNote) setText('footer-note', portfolio.footerNote);
+  }
+
+  function renderSign(portfolio, totalDocuments) {
+    var authorLink = byId('hero-author-link');
+    if (authorLink) {
+      if (portfolio.authorUrl && isSafeHttpUrl(portfolio.authorUrl)) {
+        authorLink.href = portfolio.authorUrl;
+        authorLink.hidden = false;
+        setText('hero-author-label', portfolio.authorLinkLabel || 'External profile');
+      } else {
+        authorLink.hidden = true;
+      }
     }
-    var footNote = document.getElementById('footer-note');
-    if (footNote && portfolio.footerNote) {
-      footNote.textContent = portfolio.footerNote;
+    var docsLink = byId('sign-documents');
+    if (docsLink) docsLink.hidden = totalDocuments === 0;
+  }
+
+  function renderStats(articles) {
+    var statsEl = byId('hero-stats');
+    if (!statsEl) return;
+
+    var totalWords = articles.reduce(function (sum, a) {
+      return sum + (Number(a.wordCount) || 0);
+    }, 0);
+    var items = [
+      { label: articles.length === 1 ? 'Published article' : 'Published articles', value: String(articles.length) },
+      { label: 'Words published', value: totalWords.toLocaleString('en-US') },
+    ];
+    if (articles.length > 0) {
+      var first = articles[articles.length - 1].date || '';
+      var latest = articles[0].date || '';
+      items.push({ label: 'First byline, ' + first.slice(0, 4), value: apMonthDay(first) });
+      items.push({ label: 'Latest byline, ' + latest.slice(0, 4), value: apMonthDay(latest) });
+    }
+
+    statsEl.textContent = '';
+    items.forEach(function (item) {
+      var box = make('div', 'stat');
+      box.appendChild(make('dt', 'label', item.label));
+      box.appendChild(make('dd', '', item.value));
+      statsEl.appendChild(box);
+    });
+  }
+
+  function renderFilters(articles) {
+    var filtersEl = document.querySelector('.filters');
+    if (!filtersEl) return;
+
+    var sections = [];
+    var seen = {};
+    articles.forEach(function (a) {
+      var name = (a.section || '').trim();
+      var key = name.toLowerCase();
+      if (name && !seen[key]) {
+        seen[key] = true;
+        sections.push(name);
+      }
+    });
+
+    filtersEl.textContent = '';
+    filtersEl.hidden = sections.length <= 1;
+    if (sections.length <= 1) return;
+
+    function addButton(label, filter, count, pressed) {
+      var btn = make('button');
+      btn.type = 'button';
+      btn.setAttribute('data-filter', filter);
+      btn.setAttribute('aria-pressed', String(pressed));
+      btn.appendChild(document.createTextNode(label + ' '));
+      btn.appendChild(make('span', 'n', String(count)));
+      filtersEl.appendChild(btn);
+    }
+
+    addButton('All', 'all', articles.length, true);
+    sections.forEach(function (name) {
+      var key = name.toLowerCase();
+      var count = articles.filter(function (a) {
+        return (a.section || '').trim().toLowerCase() === key;
+      }).length;
+      addButton(name, key, count, false);
+    });
+  }
+
+  function renderStories(articles, portfolio) {
+    var listEl = document.querySelector('ol.stories');
+    if (!listEl) return;
+    listEl.textContent = '';
+
+    if (articles.length === 0) {
+      listEl.appendChild(make('li', 'empty-note', 'No articles published yet.'));
+      return;
+    }
+
+    articles.forEach(function (article, index) {
+      var nn = pad2(article.number);
+      var hasImage = Boolean(article.imageUrl);
+      var li = make('li', 'story' + (hasImage ? '' : ' no-image'));
+      li.id = 's' + nn;
+      li.setAttribute('data-section', (article.section || '').trim().toLowerCase());
+
+      var no = make('p', 'story-no');
+      no.appendChild(make('span', 'sr-only', 'Story '));
+      no.appendChild(document.createTextNode(nn));
+      li.appendChild(no);
+
+      if (hasImage) {
+        var figure = make('figure', 'story-media');
+        var imgBox = make('div', 'story-img');
+        var img = document.createElement('img');
+        img.src = photoUrl(article.imageUrl, index === 0 ? LEAD_PHOTO_WIDTH : ROW_PHOTO_WIDTH);
+        img.alt = article.imageAlt || article.title;
+        if (index > 0) img.loading = 'lazy';
+        img.addEventListener('error', function () {
+          imgBox.classList.add('broken');
+        });
+        imgBox.appendChild(img);
+        figure.appendChild(imgBox);
+        if (article.credit) figure.appendChild(make('figcaption', 'credit', article.credit));
+        li.appendChild(figure);
+      }
+
+      var meta = make('p', 'meta');
+      meta.appendChild(make('span', 'sec', article.section));
+      var time = make('time', '', apDate(article.date));
+      time.dateTime = article.date;
+      meta.appendChild(time);
+      meta.appendChild(make('span', 'words', article.wordCount + ' words'));
+      li.appendChild(meta);
+
+      var body = make('div', 'story-body');
+      var h3 = make('h3');
+      var link = make('a', '', article.title);
+      link.href = 'story/?slug=' + encodeURIComponent(article.slug);
+      h3.appendChild(link);
+      body.appendChild(h3);
+      if (article.dek) body.appendChild(make('p', 'dek', article.dek));
+
+      var others = (article.authors || []).filter(function (name) {
+        return name !== portfolio.name;
+      });
+      if (others.length > 0) {
+        body.appendChild(make('p', 'with', 'Co-reported with ' + joinNames(others)));
+      }
+
+      li.appendChild(body);
+      listEl.appendChild(li);
+    });
+  }
+
+  // The newest stories that end on a quotation, each shown by its closing line.
+  function renderVoices(articles) {
+    var section = byId('last-word');
+    var listEl = byId('voices');
+    if (!section || !listEl) return;
+
+    var voices = [];
+    articles.forEach(function (article) {
+      var paragraphs = article.paragraphs || [];
+      if (voices.length >= VOICE_COUNT || paragraphs.length === 0) return;
+      var closing = renderParagraph(paragraphs[paragraphs.length - 1]);
+      if (hasQuote(closing.textContent)) voices.push({ article: article, closing: closing });
+    });
+
+    listEl.textContent = '';
+    section.hidden = voices.length === 0;
+    var signLink = byId('sign-last-word');
+    if (signLink) signLink.hidden = voices.length === 0;
+
+    voices.forEach(function (voice) {
+      var li = make('li', 'voice');
+      var quote = make('blockquote');
+      quote.appendChild(voice.closing);
+      li.appendChild(quote);
+
+      var from = make('p', 'voice-from label');
+      var link = make('a', '', voice.article.title + ' ');
+      link.href = 'story/?slug=' + encodeURIComponent(voice.article.slug);
+      link.appendChild(arrow(''));
+      from.appendChild(link);
+      li.appendChild(from);
+      listEl.appendChild(li);
+    });
+  }
+
+  function renderDocuments(documents) {
+    var section = byId('documents');
+    var listEl = byId('documents-list');
+    if (!section || !listEl) return;
+
+    listEl.textContent = '';
+    section.hidden = documents.length === 0;
+    if (documents.length === 0) return;
+
+    setText('documents-count-label', documents.length + (documents.length === 1 ? ' file' : ' files'));
+
+    documents.forEach(function (doc) {
+      var item = make('li', 'doc-row');
+      var info = make('div', 'doc-info');
+
+      var meta = make('p', 'meta');
+      if (doc.category) meta.appendChild(make('span', 'sec', doc.category));
+      var time = make('time', '', apDate(doc.date));
+      time.dateTime = doc.date;
+      meta.appendChild(time);
+      meta.appendChild(make('span', 'words', formatBytes(doc.sizeBytes)));
+      info.appendChild(meta);
+
+      info.appendChild(make('h3', '', doc.title));
+      if (doc.description) info.appendChild(make('p', 'dek', doc.description));
+      info.appendChild(make('p', 'credit', doc.originalName));
+      item.appendChild(info);
+
+      var actions = make('div', 'doc-actions');
+      var mimeType = doc.mimeType || '';
+      if (mimeType === 'application/pdf' || mimeType.indexOf('image/') === 0) {
+        var view = make('a', 'btn', 'View');
+        view.href = resolveApiUrl(doc.viewUrl);
+        view.target = '_blank';
+        view.rel = 'noopener';
+        actions.appendChild(view);
+      }
+      var download = make('a', 'btn btn-solid', 'Download');
+      download.href = resolveApiUrl(doc.downloadUrl);
+      download.target = '_blank';
+      download.rel = 'noopener';
+      actions.appendChild(download);
+
+      item.appendChild(actions);
+      listEl.appendChild(item);
+    });
+  }
+
+  function renderAbout(portfolio) {
+    var portrait = byId('about-portrait');
+    if (portrait && portfolio.portraitUrl) {
+      portrait.src = resolveApiUrl(portfolio.portraitUrl);
+      portrait.alt = 'Portrait of ' + portfolio.name;
+    }
+    setText('about-portrait-caption', portfolio.name);
+
+    var bioEl = byId('about-bio');
+    if (bioEl && portfolio.bio && portfolio.bio.length > 0) {
+      bioEl.textContent = '';
+      portfolio.bio.forEach(function (paragraph) {
+        bioEl.appendChild(make('p', '', paragraph));
+      });
+    }
+
+    var factsEl = byId('about-facts');
+    if (factsEl) {
+      factsEl.textContent = '';
+      (portfolio.facts || []).forEach(function (fact) {
+        var row = make('div');
+        row.appendChild(make('dt', '', fact.label));
+        var dd = make('dd');
+        if (fact.url && isSafeHttpUrl(fact.url)) {
+          var link = make('a', '', fact.value);
+          link.href = fact.url;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          dd.appendChild(link);
+        } else {
+          dd.textContent = fact.value;
+        }
+        row.appendChild(dd);
+        factsEl.appendChild(row);
+      });
     }
   }
 
-  function renderHome(data, prefix) {
+  function renderHome(data) {
     var portfolio = data.portfolio;
     var articles = data.articles || [];
     var documents = data.documents || [];
@@ -141,484 +485,151 @@
     document.title = portfolio.name + (portfolio.role ? ' · ' + portfolio.role : '');
     applyPortfolioChrome(portfolio, articles.length, documents.length);
 
-    var heroLabel = document.getElementById('hero-label');
-    if (heroLabel) heroLabel.textContent = 'Portfolio' + (portfolio.role ? ' · ' + portfolio.role : '');
-    var heroName = document.getElementById('hero-name');
-    if (heroName) heroName.textContent = portfolio.name;
-    var heroLede = document.getElementById('hero-lede');
-    if (heroLede) heroLede.textContent = portfolio.headline || '';
+    setText('hero-label', [portfolio.role, portfolio.publication].filter(Boolean).join(' · '));
+    setText('hero-name', portfolio.name);
+    setText('hero-lede', portfolio.headline || '');
+    renderSign(portfolio, documents.length);
+    renderStats(articles);
 
-    var heroAuthor = document.getElementById('hero-author-link');
-    if (heroAuthor) {
-      if (portfolio.authorUrl && isSafeHttpUrl(portfolio.authorUrl)) {
-        heroAuthor.href = portfolio.authorUrl;
-        heroAuthor.hidden = false;
-        heroAuthor.textContent = '';
-        heroAuthor.appendChild(document.createTextNode((portfolio.authorLinkLabel || 'External profile') + ' '));
-        var arrow = document.createElement('span');
-        arrow.setAttribute('aria-hidden', 'true');
-        arrow.textContent = '↗';
-        heroAuthor.appendChild(arrow);
-      } else {
-        heroAuthor.hidden = true;
-      }
-    }
-
-    var statsEl = document.getElementById('hero-stats');
-    if (statsEl) {
-      statsEl.textContent = '';
-      var totalWords = articles.reduce(function (sum, a) {
-        return sum + (Number(a.wordCount) || 0);
-      }, 0);
-      var wordsLabel = totalWords >= 1000 ? (totalWords / 1000).toFixed(1) + 'k' : String(totalWords);
-
-      var statItems = [
-        { label: 'Published articles', value: String(articles.length) },
-        { label: 'Words published', value: wordsLabel },
-      ];
-
-      statItems.forEach(function (item) {
-        var box = document.createElement('div');
-        box.className = 'stat';
-        var dt = document.createElement('dt');
-        dt.textContent = item.label;
-        var dd = document.createElement('dd');
-        dd.textContent = item.value;
-        box.appendChild(dt);
-        box.appendChild(dd);
-        statsEl.appendChild(box);
-      });
-    }
-
-    var workPub = document.getElementById('work-publication');
-    if (workPub) workPub.textContent = portfolio.publication || '';
-
-    var filtersEl = document.querySelector('.filters');
-    if (filtersEl) {
-      var sectionSet = [];
-      var seenSec = {};
-      articles.forEach(function (a) {
-        var s = (a.section || '').trim();
-        var key = s.toLowerCase();
-        if (s && !seenSec[key]) {
-          seenSec[key] = true;
-          sectionSet.push(s);
-        }
-      });
-
-      filtersEl.textContent = '';
-      if (sectionSet.length <= 1) {
-        filtersEl.hidden = true;
-      } else {
-        filtersEl.hidden = false;
-        var allBtn = document.createElement('button');
-        allBtn.type = 'button';
-        allBtn.setAttribute('data-filter', 'all');
-        allBtn.setAttribute('aria-pressed', 'true');
-        allBtn.appendChild(document.createTextNode('All '));
-        var allCount = document.createElement('span');
-        allCount.className = 'n';
-        allCount.textContent = String(articles.length);
-        allBtn.appendChild(allCount);
-        filtersEl.appendChild(allBtn);
-
-        sectionSet.forEach(function (sec) {
-          var count = articles.filter(function (a) {
-            return (a.section || '').toLowerCase() === sec.toLowerCase();
-          }).length;
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.setAttribute('data-filter', sec.toLowerCase());
-          btn.setAttribute('aria-pressed', 'false');
-          btn.appendChild(document.createTextNode(sec + ' '));
-          var nSpan = document.createElement('span');
-          nSpan.className = 'n';
-          nSpan.textContent = String(count);
-          btn.appendChild(nSpan);
-          filtersEl.appendChild(btn);
-        });
-      }
-    }
-
-    var listEl = document.querySelector('ol.stories');
-    if (listEl) {
-      listEl.textContent = '';
-      if (articles.length === 0) {
-        var empty = document.createElement('li');
-        empty.className = 'empty-note';
-        empty.textContent = 'No articles published yet.';
-        listEl.appendChild(empty);
-      } else {
-        articles.forEach(function (article, idx) {
-          var nn = String(article.number).padStart(2, '0');
-          var li = document.createElement('li');
-          var hasImg = Boolean(article.imageUrl);
-          li.className = 'story' + (hasImg ? '' : ' no-image');
-          li.id = 's' + nn;
-          li.setAttribute('data-section', (article.section || '').toLowerCase());
-
-          if (hasImg) {
-            var figure = document.createElement('figure');
-            figure.className = 'story-media';
-            var imgBox = document.createElement('div');
-            imgBox.className = 'story-img';
-            var img = document.createElement('img');
-            img.src = resolveApiUrl(article.imageUrl);
-            img.alt = article.imageAlt || article.title;
-            if (idx > 0) img.loading = 'lazy';
-            img.addEventListener('error', function () {
-              imgBox.classList.add('broken');
-            });
-            imgBox.appendChild(img);
-            figure.appendChild(imgBox);
-            if (article.credit) {
-              var cap = document.createElement('figcaption');
-              cap.className = 'credit';
-              cap.textContent = article.credit;
-              figure.appendChild(cap);
-            }
-            li.appendChild(figure);
-          }
-
-          var body = document.createElement('div');
-          body.className = 'story-body';
-
-          var meta = document.createElement('p');
-          meta.className = 'meta';
-          var secSpan = document.createElement('span');
-          secSpan.className = 'sec';
-          secSpan.textContent = article.section;
-          var timeEl = document.createElement('time');
-          timeEl.dateTime = article.date;
-          timeEl.textContent = apDate(article.date);
-          var wordsSpan = document.createElement('span');
-          wordsSpan.className = 'words';
-          wordsSpan.textContent = article.wordCount + ' words';
-          meta.appendChild(secSpan);
-          meta.appendChild(timeEl);
-          meta.appendChild(wordsSpan);
-          body.appendChild(meta);
-
-          var h3 = document.createElement('h3');
-          var link = document.createElement('a');
-          link.href = prefix + 'story/?slug=' + encodeURIComponent(article.slug);
-          link.textContent = article.title;
-          h3.appendChild(link);
-          body.appendChild(h3);
-
-          if (article.dek) {
-            var dek = document.createElement('p');
-            dek.className = 'dek';
-            dek.textContent = article.dek;
-            body.appendChild(dek);
-          }
-
-          var others = (article.authors || []).filter(function (a) {
-            return a !== portfolio.name;
-          });
-          if (others.length > 0) {
-            var withP = document.createElement('p');
-            withP.className = 'with';
-            withP.textContent = 'Co-reported with ' + joinNames(others);
-            body.appendChild(withP);
-          }
-
-          li.appendChild(body);
-          listEl.appendChild(li);
-        });
-      }
-    }
-
-    var docsSection = document.getElementById('documents');
-    var docsList = document.getElementById('documents-list');
-    var docsCountLabel = document.getElementById('documents-count-label');
-    if (docsSection && docsList) {
-      docsList.textContent = '';
-      if (documents.length === 0) {
-        docsSection.hidden = true;
-      } else {
-        docsSection.hidden = false;
-        if (docsCountLabel) {
-          docsCountLabel.textContent = documents.length + (documents.length === 1 ? ' file' : ' files');
-        }
-        documents.forEach(function (doc) {
-          var item = document.createElement('li');
-          item.className = 'doc-row';
-
-          var info = document.createElement('div');
-          info.className = 'doc-info';
-
-          var meta = document.createElement('p');
-          meta.className = 'meta';
-          if (doc.category) {
-            var cat = document.createElement('span');
-            cat.className = 'sec';
-            cat.textContent = doc.category;
-            meta.appendChild(cat);
-          }
-          var t = document.createElement('time');
-          t.dateTime = doc.date;
-          t.textContent = apDate(doc.date);
-          meta.appendChild(t);
-          var sz = document.createElement('span');
-          sz.className = 'words';
-          sz.textContent = formatBytes(doc.sizeBytes);
-          meta.appendChild(sz);
-          info.appendChild(meta);
-
-          var h3 = document.createElement('h3');
-          h3.textContent = doc.title;
-          info.appendChild(h3);
-
-          if (doc.description) {
-            var desc = document.createElement('p');
-            desc.className = 'dek';
-            desc.textContent = doc.description;
-            info.appendChild(desc);
-          }
-
-          var fname = document.createElement('p');
-          fname.className = 'credit';
-          fname.textContent = doc.originalName;
-          info.appendChild(fname);
-
-          item.appendChild(info);
-
-          var actions = document.createElement('div');
-          actions.className = 'doc-actions';
-          var canInline = doc.mimeType === 'application/pdf' || doc.mimeType.indexOf('image/') === 0;
-          if (canInline) {
-            var viewA = document.createElement('a');
-            viewA.className = 'btn';
-            viewA.href = resolveApiUrl(doc.viewUrl);
-            viewA.target = '_blank';
-            viewA.rel = 'noopener';
-            viewA.textContent = 'View';
-            actions.appendChild(viewA);
-          }
-          var dlA = document.createElement('a');
-          dlA.className = 'btn btn-solid';
-          dlA.href = resolveApiUrl(doc.downloadUrl);
-          dlA.target = '_blank';
-          dlA.rel = 'noopener';
-          dlA.textContent = 'Download';
-          actions.appendChild(dlA);
-
-          item.appendChild(actions);
-          docsList.appendChild(item);
-        });
-      }
-    }
-
-    var portraitEl = document.getElementById('about-portrait');
-    if (portraitEl && portfolio.portraitUrl) {
-      portraitEl.src = resolveApiUrl(portfolio.portraitUrl);
-      portraitEl.alt = 'Portrait of ' + portfolio.name;
-    }
-    var portraitCap = document.getElementById('about-portrait-caption');
-    if (portraitCap) portraitCap.textContent = portfolio.name;
-
-    var bioEl = document.getElementById('about-bio');
-    if (bioEl && portfolio.bio && portfolio.bio.length > 0) {
-      bioEl.textContent = '';
-      portfolio.bio.forEach(function (para) {
-        var p = document.createElement('p');
-        p.textContent = para;
-        bioEl.appendChild(p);
-      });
-    }
-
-    var factsEl = document.getElementById('about-facts');
-    if (factsEl) {
-      factsEl.textContent = '';
-      (portfolio.facts || []).forEach(function (fact) {
-        var row = document.createElement('div');
-        var dt = document.createElement('dt');
-        dt.textContent = fact.label;
-        var dd = document.createElement('dd');
-        if (fact.url && isSafeHttpUrl(fact.url)) {
-          var a = document.createElement('a');
-          a.href = fact.url;
-          a.target = '_blank';
-          a.rel = 'noopener';
-          a.textContent = fact.value;
-          dd.appendChild(a);
-        } else {
-          dd.textContent = fact.value;
-        }
-        row.appendChild(dt);
-        row.appendChild(dd);
-        factsEl.appendChild(row);
-      });
-
-      if (articles.length > 0) {
-        var firstRow = document.createElement('div');
-        var fdt = document.createElement('dt');
-        fdt.textContent = 'First byline';
-        var fdd = document.createElement('dd');
-        fdd.textContent = apDate(articles[articles.length - 1].date);
-        firstRow.appendChild(fdt);
-        firstRow.appendChild(fdd);
-        factsEl.appendChild(firstRow);
-
-        var lastRow = document.createElement('div');
-        var ldt = document.createElement('dt');
-        ldt.textContent = 'Latest byline';
-        var ldd = document.createElement('dd');
-        ldd.textContent = apDate(articles[0].date);
-        lastRow.appendChild(ldt);
-        lastRow.appendChild(ldd);
-        factsEl.appendChild(lastRow);
-      }
-    }
+    setText('work-publication', portfolio.publication || '');
+    renderFilters(articles);
+    renderStories(articles, portfolio);
+    renderVoices(articles);
+    renderDocuments(documents);
+    renderAbout(portfolio);
   }
 
-  function renderArticleBody(article, portfolio) {
-    var nn = String(article.number).padStart(2, '0');
+  function renderArticleBody(article, portfolio, totalArticles) {
     document.title = article.title + ' · ' + portfolio.name;
+    setText('story-no', storyPosition(article.number, totalArticles));
 
-    var sourceBar = document.getElementById('story-source-bar');
+    var sourceBar = byId('story-source-bar');
     if (sourceBar) {
       if (article.sourceUrl && isSafeHttpUrl(article.sourceUrl)) {
         sourceBar.hidden = false;
         sourceBar.href = article.sourceUrl;
-        var srcLabel = document.getElementById('story-source-label');
-        if (srcLabel) {
-          var pubName = article.sourceLabel || portfolio.publication || 'original source';
-          srcLabel.textContent = 'First published in ' + pubName + ' · ' + apDate(article.date);
-        }
-        var srcGo = document.getElementById('story-source-go');
-        if (srcGo) {
-          srcGo.textContent = 'Read on ' + (article.sourceLabel || 'source') + ' ';
-          var span = document.createElement('span');
-          span.setAttribute('aria-hidden', 'true');
-          span.textContent = '↗';
-          srcGo.appendChild(span);
+        var publisher = article.sourceLabel || portfolio.publication || 'original source';
+        setText('story-source-label', 'First published in ' + publisher + ' · ' + apDate(article.date));
+        var go = byId('story-source-go');
+        if (go) {
+          go.textContent = 'Read on ' + (article.sourceLabel || 'source') + ' ';
+          go.appendChild(arrow('out'));
         }
       } else {
         sourceBar.hidden = true;
       }
     }
 
-    var metaNo = document.getElementById('story-no');
-    if (metaNo) metaNo.textContent = 'No. ' + nn;
-    var metaSec = document.getElementById('story-sec');
-    if (metaSec) metaSec.textContent = article.section;
-    var metaTime = document.getElementById('story-date');
-    if (metaTime) {
-      metaTime.dateTime = article.date;
-      metaTime.textContent = apDate(article.date);
+    setText('story-sec', article.section);
+    var time = byId('story-date');
+    if (time) {
+      time.dateTime = article.date;
+      time.textContent = apDate(article.date);
     }
-    var metaWords = document.getElementById('story-words');
-    if (metaWords) metaWords.textContent = article.wordCount + ' words';
+    setText('story-words', article.wordCount + ' words');
 
-    var h1 = document.getElementById('story-title');
-    if (h1) h1.textContent = article.title;
-    var dek = document.getElementById('story-dek');
+    setText('story-title', article.title);
+    var dek = byId('story-dek');
     if (dek) {
       dek.textContent = article.dek || '';
       dek.hidden = !article.dek;
     }
 
-    var byline = document.getElementById('story-byline');
+    var byline = byId('story-byline');
     if (byline) {
       byline.textContent = 'By ';
-      var strong = document.createElement('strong');
-      strong.textContent = joinNames(article.authors || [portfolio.name]);
-      byline.appendChild(strong);
-      var pubText = article.sourceLabel || portfolio.publication;
-      if (pubText) {
-        byline.appendChild(document.createTextNode(' · ' + pubText));
-      }
+      byline.appendChild(make('strong', '', joinNames(article.authors || [portfolio.name])));
+      var publication = article.sourceLabel || portfolio.publication;
+      if (publication) byline.appendChild(document.createTextNode(' · ' + publication));
     }
 
-    var fig = document.getElementById('story-photo-figure');
-    var imgWrap = document.getElementById('story-photo-wrap');
-    var img = document.getElementById('story-photo');
-    var credit = document.getElementById('story-credit');
-    if (fig && img && imgWrap) {
+    var figure = byId('story-photo-figure');
+    var photoWrap = byId('story-photo-wrap');
+    var photo = byId('story-photo');
+    if (figure && photoWrap && photo) {
       if (article.imageUrl) {
-        fig.hidden = false;
-        imgWrap.classList.remove('broken');
-        img.src = resolveApiUrl(article.imageUrl);
-        img.alt = article.imageAlt || article.title;
+        figure.hidden = false;
+        photoWrap.classList.remove('broken');
+        photo.src = photoUrl(article.imageUrl, STORY_PHOTO_WIDTH);
+        photo.alt = article.imageAlt || article.title;
+        var credit = byId('story-credit');
         if (credit) {
           credit.textContent = article.credit || '';
           credit.hidden = !article.credit;
         }
       } else {
-        fig.hidden = true;
+        figure.hidden = true;
       }
     }
 
-    var textEl = document.getElementById('story-text');
-    if (textEl) {
-      textEl.textContent = '';
-      (article.paragraphs || []).forEach(function (paraHtml) {
-        textEl.appendChild(renderParagraph(paraHtml));
-      });
-    }
+    var textEl = byId('story-text');
+    if (textEl) renderStoryText(textEl, article.paragraphs || []);
 
-    var attachEl = document.getElementById('story-attachment');
+    var attachEl = byId('story-attachment');
     if (attachEl) {
       attachEl.textContent = '';
+      attachEl.hidden = !article.attachmentUrl;
       if (article.attachmentUrl) {
-        attachEl.hidden = false;
-        var label = document.createElement('span');
-        label.className = 'label muted';
-        label.textContent = 'Attached document · ' + (article.attachmentName || 'File') + ' (' + formatBytes(article.attachmentSize) + ')';
-        var dl = document.createElement('a');
-        dl.className = 'btn btn-solid';
-        dl.href = resolveApiUrl(article.attachmentUrl);
-        dl.target = '_blank';
-        dl.rel = 'noopener';
-        dl.textContent = 'Download attachment';
-        attachEl.appendChild(label);
-        attachEl.appendChild(dl);
-      } else {
-        attachEl.hidden = true;
+        attachEl.appendChild(
+          make(
+            'span',
+            'label',
+            'Attached document · ' + (article.attachmentName || 'File') + ' (' + formatBytes(article.attachmentSize) + ')'
+          )
+        );
+        var download = make('a', 'btn btn-solid', 'Download attachment');
+        download.href = resolveApiUrl(article.attachmentUrl);
+        download.target = '_blank';
+        download.rel = 'noopener';
+        attachEl.appendChild(download);
       }
     }
   }
 
-  function renderDynamicStory(data) {
-    var portfolio = data.portfolio;
-    var article = data.article;
-    applyPortfolioChrome(portfolio, data.totalArticles, null);
-    renderArticleBody(article, portfolio);
+  function renderPager(newer, older) {
+    var pagerEl = byId('story-pager');
+    var inner = pagerEl ? pagerEl.querySelector('.pager') : null;
+    if (!pagerEl || !inner) return;
 
-    var statusEl = document.getElementById('story-status');
+    inner.textContent = '';
+    pagerEl.hidden = !newer && !older;
+
+    [
+      { item: newer, className: 'newer' },
+      { item: older, className: 'older' },
+    ].forEach(function (slot) {
+      if (!slot.item) {
+        inner.appendChild(document.createElement('span'));
+        return;
+      }
+      var link = make('a', slot.className);
+      link.href = '?slug=' + encodeURIComponent(slot.item.slug);
+
+      var label = make('span', 'label');
+      var number = 'No. ' + pad2(slot.item.number);
+      if (slot.className === 'newer') {
+        label.appendChild(arrow('left'));
+        label.appendChild(document.createTextNode(' Newer · ' + number));
+      } else {
+        label.appendChild(document.createTextNode('Older · ' + number + ' '));
+        label.appendChild(arrow(''));
+      }
+      link.appendChild(label);
+      link.appendChild(make('span', 't', slot.item.title));
+      inner.appendChild(link);
+    });
+  }
+
+  function renderDynamicStory(data) {
+    applyPortfolioChrome(data.portfolio, data.totalArticles, null);
+    renderArticleBody(data.article, data.portfolio, data.totalArticles);
+
+    var statusEl = byId('story-status');
     if (statusEl) statusEl.hidden = true;
-    var articleEl = document.getElementById('story-article');
+    var articleEl = byId('story-article');
     if (articleEl) articleEl.hidden = false;
 
-    var pagerEl = document.getElementById('story-pager');
-    if (pagerEl) {
-      pagerEl.hidden = false;
-      pagerEl.textContent = '';
-      [
-        { item: data.newer, dir: 'Newer', cls: 'newer' },
-        { item: data.older, dir: 'Older', cls: 'older' },
-      ].forEach(function (slot) {
-        if (!slot.item) {
-          pagerEl.appendChild(document.createElement('span'));
-          return;
-        }
-        var a = document.createElement('a');
-        a.className = slot.cls;
-        a.href = '?slug=' + encodeURIComponent(slot.item.slug);
-        var lbl = document.createElement('span');
-        lbl.className = 'label muted';
-        var numStr = String(slot.item.number).padStart(2, '0');
-        lbl.textContent = (slot.dir === 'Newer' ? '← ' : '') + slot.dir + ' · No. ' + numStr + (slot.dir === 'Older' ? ' →' : '');
-        var t = document.createElement('span');
-        t.className = 't';
-        t.textContent = slot.item.title;
-        a.appendChild(lbl);
-        a.appendChild(t);
-        pagerEl.appendChild(a);
-      });
-    }
+    renderPager(data.newer, data.older);
   }
 
   function init() {
@@ -632,9 +643,7 @@
           if (!res.ok) throw new Error('Portfolio API returned ' + res.status);
           return res.json();
         })
-        .then(function (data) {
-          renderHome(data, '');
-        })
+        .then(renderHome)
         .catch(function (err) {
           console.warn('Live portfolio sync skipped:', err.message);
         });
@@ -644,12 +653,15 @@
     if (mode === 'story') {
       var params = new URLSearchParams(window.location.search);
       var articleSlug = params.get('slug') || '';
-      var statusEl = document.getElementById('story-status');
+      var statusEl = byId('story-status');
+      var showProblem = function (message) {
+        if (!statusEl) return;
+        statusEl.textContent = message;
+        statusEl.classList.add('is-error');
+        statusEl.hidden = false;
+      };
       if (!articleSlug) {
-        if (statusEl) {
-          statusEl.textContent = 'No story specified.';
-          statusEl.hidden = false;
-        }
+        showProblem('No story specified.');
         return;
       }
       fetch(
@@ -663,10 +675,7 @@
         })
         .then(renderDynamicStory)
         .catch(function (err) {
-          if (statusEl) {
-            statusEl.textContent = err.message;
-            statusEl.hidden = false;
-          }
+          showProblem(err.message);
         });
       return;
     }
@@ -685,6 +694,7 @@
         .then(function (data) {
           if (!data) return;
           applyPortfolioChrome(data.portfolio, data.totalArticles, null);
+          setText('story-no', storyPosition(data.article.number, data.totalArticles));
         })
         .catch(function (err) {
           console.warn('Live story chrome sync skipped:', err.message);
