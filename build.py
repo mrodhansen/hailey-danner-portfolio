@@ -27,7 +27,7 @@ from pathlib import Path
 from manage_markup import manage_main, manage_popups
 
 ROOT = Path(__file__).resolve().parent
-SITE_URL = "https://mrodhansen.github.io/hailey-danner-portfolio/"
+SITE_URL = "https://hailey.mrodhansen.com/"
 API_URL = "https://portfolio.mrodhansen.com"
 PORTFOLIO_SLUG = "hailey-danner"
 AUTHOR_PAGE = "https://www.arbiteronline.com/author/hailey-danner/"

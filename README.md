@@ -2,7 +2,7 @@
 
 A writing portfolio for Hailey Danner, news reporter for [The Arbiter](https://www.arbiteronline.com/author/hailey-danner/), Boise State University's independent student newspaper.
 
-Live site: https://mrodhansen.github.io/hailey-danner-portfolio/
+Live site: https://hailey.mrodhansen.com/
 Backend API: https://portfolio.mrodhansen.com/api/portfolios/hailey-danner
 
 ## How it works
