@@ -615,6 +615,39 @@ button.m-row-title:hover {
   margin-top: 1.5rem;
 }
 
+.m-help {
+  margin-top: 2.5rem;
+}
+
+.m-help-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
+
+.m-help-list div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.m-help-list dt {
+  min-width: 4rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.m-help-list dd {
+  margin: 0;
+}
+
+.m-help-list a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .m-group {
   display: grid;
   gap: 1.25rem;

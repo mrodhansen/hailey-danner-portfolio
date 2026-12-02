@@ -300,6 +300,15 @@ def manage_main(portrait, image_types, arrow_left, arrow_out):
             </form>
           </div>
         </section>
+
+        <section class="m-panel m-help" aria-labelledby="manage-help-title">
+          <h2 class="m-group-title" id="manage-help-title">Need help?</h2>
+          <p class="m-hint">Reach out if you run into any issues signing in, uploading files, or updating your portfolio.</p>
+          <dl class="m-help-list">
+            <div><dt>Email</dt><dd><a href="mailto:marrtt1234@gmail.com">marrtt1234@gmail.com</a></dd></div>
+            <div><dt>Phone</dt><dd><a href="tel:+12065025075">(206) 502-5075</a></dd></div>
+          </dl>
+        </section>
       </div>
     </main>"""
 
